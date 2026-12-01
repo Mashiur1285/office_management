@@ -13,6 +13,7 @@
     @include('pdfs.partials.company_header')
 
     <h1>VAT Report</h1>
+    <p>{{ $dateRange['label'] ?? 'All Periods' }}</p>
 
     <table>
         <thead>
@@ -54,12 +55,12 @@
         <tbody>
             @forelse($periods as $period)
                 <tr>
-                    <td>{{ $period->name }}</td>
-                    <td>{{ $period->start_date->format('Y-m-d') }} - {{ $period->end_date->format('Y-m-d') }}</td>
-                    <td>{{ $period->total_vat }}</td>
-                    <td>{{ $period->total_vat_payments }}</td>
-                    <td>{{ $period->vat_balance }}</td>
-                    <td>{{ $period->status }}</td>
+                    <td>{{ $period['name'] }}</td>
+                    <td>{{ $period['start_date'] }} - {{ $period['end_date'] }}</td>
+                    <td>{{ $period['total_vat'] }}</td>
+                    <td>{{ $period['total_payments'] }}</td>
+                    <td>{{ $period['balance'] }}</td>
+                    <td>{{ $period['status'] }}</td>
                 </tr>
             @empty
                 <tr>
@@ -84,13 +85,13 @@
         <tbody>
             @php $hasPayments = false; @endphp
             @foreach($periods as $period)
-                @foreach($period->vatPayments as $payment)
+                @foreach($period['payments'] as $payment)
                     @php $hasPayments = true; @endphp
                     <tr>
-                        <td>{{ $period->name }}</td>
-                        <td>{{ $payment->payment_date->format('Y-m-d') }}</td>
-                        <td>{{ $payment->payment_amount }}</td>
-                        <td>{{ $payment->chalan_number }}</td>
+                        <td>{{ $period['name'] }}</td>
+                        <td>{{ $payment['payment_date'] }}</td>
+                        <td>{{ $payment['payment_amount'] }}</td>
+                        <td>{{ $payment['chalan_number'] }}</td>
                     </tr>
                 @endforeach
             @endforeach

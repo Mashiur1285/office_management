@@ -69,12 +69,23 @@
                                 />
                                 <span class="text-sm text-gray-600">Current logo</span>
                             </div>
-                            <input
-                                type="file"
-                                :class="fileClass"
-                                accept="image/png,image/jpeg,image/jpg,image/svg+xml"
-                                @change="(e) => handleFile(e, 'logo')"
-                            />
+                            <div class="flex items-center gap-2">
+                                <input
+                                    id="settings-logo-file"
+                                    type="file"
+                                    :class="[fileClass, 'min-w-0 flex-1']"
+                                    accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                                    @change="(e) => handleFile(e, 'logo')"
+                                />
+                                <button
+                                    v-if="form.logo"
+                                    type="button"
+                                    class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                    @click="cancelFile('logo', 'settings-logo-file')"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
                             <p class="text-xs text-gray-500">
                                 PNG, JPG, JPEG, or SVG. Maximum 2MB. Used in the header and letterhead.
                             </p>
@@ -120,14 +131,30 @@
                                     <img :src="headerImagePreview" class="h-12 w-auto max-w-[220px] rounded border border-gray-200 object-contain p-1" />
                                     <button type="button" @click="removeHeaderImage" class="text-xs font-semibold text-red-600 hover:underline">Remove</button>
                                 </div>
-                                <input type="file" :class="fileClass" accept="image/png,image/jpeg,image/jpg,image/svg+xml" @change="(e) => handleFile(e, 'header_image')" />
-                                <p class="text-xs text-gray-500">If set, this full-width banner replaces the built header (name + tagline). PNG/JPG/SVG, max 3MB.</p>
+                                <div class="flex items-center gap-2">
+                                    <input
+                                        id="settings-header-image-file"
+                                        type="file"
+                                        :class="[fileClass, 'min-w-0 flex-1']"
+                                        accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                                        @change="(e) => handleFile(e, 'header_image')"
+                                    />
+                                    <button
+                                        v-if="form.header_image"
+                                        type="button"
+                                        class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                        @click="cancelFile('header_image', 'settings-header-image-file')"
+                                    >
+                                        Cancel
+                                    </button>
+                                </div>
+                                <p class="text-xs text-gray-500">If set, this image is used as the invoice header logo. PNG/JPG/SVG, max 3MB.</p>
                             </div>
                         </FormGroup>
 
                         <FormGroup label="Header Tagline" :error="form.errors.company_tagline">
                             <input v-model="form.company_tagline" :class="inputClass('company_tagline')" placeholder="e.g. IATA Accredited | ATAB Member" />
-                            <p class="text-xs text-gray-500 mt-1">Small line under the business name (ignored if a header image is set).</p>
+                            <p class="text-xs text-gray-500 mt-1">Small line under the business name.</p>
                         </FormGroup>
 
                         <FormGroup label="Address" :error="form.errors.company_address">
@@ -139,7 +166,7 @@
                         </FormGroup>
 
                         <FormGroup label="Email" :error="form.errors.company_email">
-                            <input v-model="form.company_email" :class="inputClass('company_email')" placeholder="office@example.com" />
+                            <input v-model="form.company_email" type="email" data-title-case="false" :class="inputClass('company_email')" placeholder="office@example.com" />
                         </FormGroup>
 
                         <FormGroup label="Footer Note (optional)" :error="form.errors.footer_note">
@@ -183,7 +210,23 @@
                                             <img :src="watermarkImagePreview" class="h-14 w-auto max-w-[160px] rounded border border-gray-200 object-contain p-1 opacity-70" />
                                             <button type="button" @click="removeWatermarkImage" class="text-xs font-semibold text-red-600 hover:underline">Remove</button>
                                         </div>
-                                        <input type="file" :class="fileClass" accept="image/png,image/jpeg,image/jpg,image/svg+xml" @change="(e) => handleFile(e, 'watermark_image')" />
+                                        <div class="flex items-center gap-2">
+                                            <input
+                                                id="settings-watermark-image-file"
+                                                type="file"
+                                                :class="[fileClass, 'min-w-0 flex-1']"
+                                                accept="image/png,image/jpeg,image/jpg,image/svg+xml"
+                                                @change="(e) => handleFile(e, 'watermark_image')"
+                                            />
+                                            <button
+                                                v-if="form.watermark_image"
+                                                type="button"
+                                                class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                                @click="cancelFile('watermark_image', 'settings-watermark-image-file')"
+                                            >
+                                                Cancel
+                                            </button>
+                                        </div>
                                         <p class="text-xs text-gray-500">Shown faintly behind the PDF content. PNG/JPG/SVG, max 3MB.</p>
                                     </div>
                                 </FormGroup>
@@ -213,9 +256,8 @@
 
                             <template v-if="form.letterhead_enabled">
                                 <!-- Header -->
-                                <img v-if="headerImagePreview" :src="headerImagePreview" class="w-full max-h-24 object-contain border-b-2 pb-2" style="border-color:#1a3a8f;" />
-                                <div v-else class="flex items-center gap-3 border-b-2 pb-3" style="border-color:#1a3a8f;">
-                                    <img v-if="logoPreview" :src="logoPreview" class="h-10 w-10 object-contain" />
+                                <div class="flex items-center gap-3 border-b-2 pb-3" style="border-color:#1a3a8f;">
+                                    <img v-if="invoiceHeaderLogoPreview" :src="invoiceHeaderLogoPreview" class="h-10 w-10 object-contain" />
                                     <div v-else class="h-10 w-10 rounded bg-blue-100"></div>
                                     <div>
                                         <div class="text-sm font-extrabold uppercase tracking-wide" style="color:#1a3a8f;">{{ form.app_name || 'Business Name' }}</div>
@@ -240,12 +282,12 @@
                                 <div class="absolute inset-x-6 bottom-6">
                                     <div v-if="form.footer_note" class="mb-1 text-center text-[9px] italic text-gray-500">{{ form.footer_note }}</div>
                                     <div class="flex items-center gap-3 border-t-2 pt-2" style="border-color:#1a3a8f;">
-                                        <img v-if="logoPreview" :src="logoPreview" class="h-8 w-8 object-contain" />
+                                        <img v-if="logoPreview" :src="logoPreview" class="h-8 w-auto max-w-[120px] object-contain" />
                                         <div class="text-[8px] leading-relaxed text-gray-600">
                                             <div class="text-[9px] font-extrabold uppercase" style="color:#1a3a8f;">{{ form.app_name || 'Business Name' }}</div>
                                             <div v-if="form.company_address"><strong>Address:</strong> {{ form.company_address }}</div>
                                             <div v-if="form.company_phone"><strong>Mobile:</strong> {{ form.company_phone }}</div>
-                                            <div v-if="form.company_email"><strong>Email:</strong> {{ form.company_email }}</div>
+                                            <div v-if="form.company_email"><strong>Email:</strong> <span class="email-value">{{ form.company_email }}</span></div>
                                         </div>
                                     </div>
                                 </div>
@@ -316,6 +358,7 @@ const localHeaderUrl = ref(null);
 const headerImagePreview = computed(() =>
     form.remove_header_image ? null : localHeaderUrl.value || props.settings.header_image_url || null
 );
+const invoiceHeaderLogoPreview = computed(() => headerImagePreview.value || logoPreview.value);
 
 const localWatermarkUrl = ref(null);
 const watermarkImagePreview = computed(() =>
@@ -351,6 +394,24 @@ const handleFile = (event, field) => {
     }
 };
 
+const cancelFile = (field, inputId) => {
+    form[field] = null;
+    form.clearErrors(field);
+
+    if (field === "logo") {
+        localLogoUrl.value = null;
+    } else if (field === "header_image") {
+        localHeaderUrl.value = null;
+        form.remove_header_image = false;
+    } else if (field === "watermark_image") {
+        localWatermarkUrl.value = null;
+        form.remove_watermark_image = false;
+    }
+
+    const input = document.getElementById(inputId);
+    if (input) input.value = "";
+};
+
 const removeHeaderImage = () => {
     form.header_image = null;
     localHeaderUrl.value = null;
@@ -364,7 +425,14 @@ const removeWatermarkImage = () => {
 };
 
 const submit = () => {
-    form.put(route("settings.update"), {
+    if (form.letterhead_top_gap === "" || form.letterhead_top_gap === null) {
+        form.letterhead_top_gap = 0;
+    }
+
+    // PHP only parses a multipart body on POST, so a PUT carrying the logo
+    // arrives empty and every field reads as missing. Post it with the method
+    // spoofed instead.
+    form.transform((data) => ({ ...data, _method: "put" })).post(route("settings.update"), {
         forceFormData: true,
     });
 };

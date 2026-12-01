@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Services\AccountingPeriodGuard;
 use App\Models\Client;
 use App\Models\NonOperatingEntry;
 use App\Models\Subcategory;
@@ -11,28 +10,13 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class NonOperatingController extends Controller
+class NonOperatingController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $periods = $selection['periods'];
 
         // Get all clients for selection dropdown
         $clients = Client::select('id', 'name', 'passport_number')
@@ -40,7 +24,7 @@ class NonOperatingController extends Controller
             ->get();
 
         // Get non-operating entries for this period
-        $entries = NonOperatingEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(NonOperatingEntry::query(), $selection)
             ->with('client:id,name,mobile')
             ->orderBy('type', 'asc')
             ->orderBy('created_at', 'desc')
@@ -68,18 +52,9 @@ class NonOperatingController extends Controller
             ->get();
 
         return Inertia::render('Accounting/NonOperating/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'incomeEntries' => $incomeEntries->map(fn($e) => [
                 'id' => $e->id,
                 'client_id' => $e->client_id,
@@ -136,7 +111,7 @@ class NonOperatingController extends Controller
     {
         $validated = $request->validate([
             'accounting_period_id' => 'required|exists:accounting_periods,id',
-            'client_id' => 'required|exists:clients,id',
+            'client_id' => 'nullable|exists:clients,id',
             'type' => 'required|in:income,expense',
             'category' => 'required|string|max:255',
             'description' => 'nullable|string',
@@ -144,6 +119,8 @@ class NonOperatingController extends Controller
             'tax_rate' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string',
         ]);
+
+        app(AccountingPeriodGuard::class)->assertOpen((int) ($validated['accounting_period_id'] ?? 0));
 
         $validated['tax_rate'] = $validated['tax_rate'] ?? 0;
         $validated['tax_amount'] = $validated['type'] === 'expense'
@@ -158,13 +135,15 @@ class NonOperatingController extends Controller
     public function update(Request $request, NonOperatingEntry $nonOperatingEntry)
     {
         $validated = $request->validate([
-            'client_id' => 'required|exists:clients,id',
+            'client_id' => 'nullable|exists:clients,id',
             'category' => 'required|string|max:255',
             'description' => 'nullable|string',
             'amount' => 'required|numeric|min:0',
             'tax_rate' => 'nullable|numeric|min:0|max:100',
             'notes' => 'nullable|string',
         ]);
+
+        app(AccountingPeriodGuard::class)->assertOpen((int) $nonOperatingEntry->accounting_period_id);
 
         $validated['tax_rate'] = $validated['tax_rate'] ?? 0;
         $validated['tax_amount'] = $nonOperatingEntry->type === 'expense'
@@ -178,6 +157,8 @@ class NonOperatingController extends Controller
 
     public function destroy(NonOperatingEntry $nonOperatingEntry)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $nonOperatingEntry->accounting_period_id);
+
         $nonOperatingEntry->delete();
 
         return redirect()->back()->with('success', 'Non-operating entry deleted successfully.');
@@ -185,12 +166,10 @@ class NonOperatingController extends Controller
 
     public function report(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
-        $entries = NonOperatingEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(NonOperatingEntry::query(), $selection)
             ->with('client:id,name,mobile')
             ->orderBy('type', 'asc')
             ->orderBy('created_at', 'desc')

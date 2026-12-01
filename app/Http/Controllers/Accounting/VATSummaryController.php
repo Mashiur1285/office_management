@@ -2,46 +2,33 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
 use App\Models\AccountingPeriod;
 use App\Models\Client;
 use App\Models\IncomeEntry;
 use App\Models\VATPayment;
+use App\Services\AccountingPeriodGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class VATSummaryController extends Controller
+class VATSummaryController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $periodIds = $selection['periodIds'];
 
         // Get all income entries for this period
-        $entries = IncomeEntry::where('accounting_period_id', $period->id)
-            ->where('vat_amount', '>', 0)
+        $entries = $this->filterBySelection(IncomeEntry::query(), $selection)
+            ->where('vat_amount', '<>', 0)
             ->orderBy('category', 'asc')
             ->orderBy('subcategory', 'asc')
             ->get();
 
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $periods = $selection['periods'];
 
         // Group by category and subcategory
         $vatByCategory = [
@@ -88,19 +75,37 @@ class VATSummaryController extends Controller
             }
         }
 
+        $vatPayments = $this->filterBySelection(VATPayment::query(), $selection, 'payment_date')
+            ->with('client:id,name')
+            ->latest()
+            ->get();
+        $paymentsByClient = $vatPayments->groupBy('client_id');
+
         // Get clients with VAT receivable (clients with income entries that have VAT)
-        $clientsWithVat = Client::whereHas('incomeEntries', function ($query) use ($period) {
-            $query->where('accounting_period_id', $period->id)
-                ->where('vat_amount', '>', 0);
+        $clientsWithVat = Client::whereHas('incomeEntries', function ($query) use ($periodIds, $selection) {
+            $query->whereIn('accounting_period_id', $periodIds)
+                ->where('vat_amount', '<>', 0);
+            if ($selection['isCustom']) {
+                $query->whereBetween('income_entries.created_at', [
+                    $selection['startDate']->copy()->startOfDay(),
+                    $selection['endDate']->copy()->endOfDay(),
+                ]);
+            }
         })
-        ->with(['incomeEntries' => function ($query) use ($period) {
-            $query->where('accounting_period_id', $period->id)
-                ->where('vat_amount', '>', 0);
+        ->with(['incomeEntries' => function ($query) use ($periodIds, $selection) {
+            $query->whereIn('accounting_period_id', $periodIds)
+                ->where('vat_amount', '<>', 0);
+            if ($selection['isCustom']) {
+                $query->whereBetween('income_entries.created_at', [
+                    $selection['startDate']->copy()->startOfDay(),
+                    $selection['endDate']->copy()->endOfDay(),
+                ]);
+            }
         }])
         ->get()
-        ->map(function ($client) {
+        ->map(function ($client) use ($paymentsByClient) {
             $totalVat = $client->incomeEntries->sum('vat_amount');
-            $paidAmount = (float) ($client->vat_paid_amount ?? 0);
+            $paidAmount = (float) $paymentsByClient->get($client->id, collect())->sum('payment_amount');
             $unpaidAmount = max(0, $totalVat - $paidAmount);
 
             return [
@@ -115,19 +120,12 @@ class VATSummaryController extends Controller
             ];
         });
 
+        $totalVatPayments = $vatPayments->sum('payment_amount');
+
         return Inertia::render('Accounting/VATSummary/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'vatData' => $formattedVatData,
             'categoryTotals' => [
                 'travel_tourism' => (float) $categoryTotals['travel_tourism'],
@@ -136,7 +134,7 @@ class VATSummaryController extends Controller
                 'other_income' => (float) $categoryTotals['other_income'],
             ],
             'totalVat' => (float) $totalVat,
-            'vatPayments' => $period->vatPayments()->latest()->get()->map(fn($payment) => [
+            'vatPayments' => $vatPayments->map(fn($payment) => [
                 'id' => $payment->id,
                 'payment_amount' => (float) $payment->payment_amount,
                 'payment_type' => $payment->payment_type,
@@ -147,18 +145,20 @@ class VATSummaryController extends Controller
                 'payment_date' => $payment->payment_date->format('Y-m-d'),
                 'notes' => $payment->notes,
             ]),
-            'totalVatPayments' => (float) $period->total_vat_payments,
-            'vatBalance' => (float) $period->vat_balance,
+            'totalVatPayments' => (float) $totalVatPayments,
+            'vatBalance' => (float) ($totalVat - $totalVatPayments),
             'clientsWithVat' => $clientsWithVat,
         ]);
     }
 
     public function storePayment(Request $request, AccountingPeriod $period)
     {
+        app(AccountingPeriodGuard::class)->assertOpen($period->id);
+
         $validated = $request->validate([
             'payment_type' => 'required|in:bulk,individual',
             'client_id' => 'nullable|exists:clients,id',
-            'payment_amount' => 'nullable|numeric|min:0',
+            'payment_amount' => ['nullable', 'numeric', 'min:0', 'required_if:payment_type,individual', 'gt:0'],
             'chalan_number' => 'required|string|max:255',
             'payment_date' => 'required|date',
             'chalan_slip' => 'nullable|file|mimes:pdf,jpg,jpeg,png|max:10240',
@@ -177,7 +177,7 @@ class VATSummaryController extends Controller
             // Get all clients with unpaid VAT
             $clientsWithVat = Client::whereHas('incomeEntries', function ($query) use ($period) {
                 $query->where('accounting_period_id', $period->id)
-                    ->where('vat_amount', '>', 0);
+                    ->where('vat_amount', '<>', 0);
             })->get();
 
             $totalPaymentAmount = 0;
@@ -186,10 +186,12 @@ class VATSummaryController extends Controller
             foreach ($clientsWithVat as $client) {
                 $clientTotalVat = $client->incomeEntries()
                     ->where('accounting_period_id', $period->id)
-                    ->where('vat_amount', '>', 0)
+                    ->where('vat_amount', '<>', 0)
                     ->sum('vat_amount');
 
-                $currentPaid = (float) ($client->vat_paid_amount ?? 0);
+                $currentPaid = (float) $period->vatPayments()
+                    ->where('client_id', $client->id)
+                    ->sum('payment_amount');
                 $unpaidVat = max(0, $clientTotalVat - $currentPaid);
 
                 // Skip clients with no unpaid VAT
@@ -210,16 +212,10 @@ class VATSummaryController extends Controller
 
                 $totalPaymentAmount += $unpaidVat;
 
-                // Update client VAT status
-                $client->update([
-                    'vat_paid' => true,
-                    'vat_paid_amount' => $currentPaid + $unpaidVat,
-                    'vat_chalan_number' => $validated['chalan_number'],
-                    'vat_payment_date' => $validated['payment_date'],
-                ]);
+                $this->refreshClientVatState($client->refresh());
             }
 
-            return redirect()->back()->with('success', 'Bulk VAT payment of ৳' . number_format($totalPaymentAmount, 2) . ' recorded successfully for ' . $clientsWithVat->count() . ' client(s).');
+            return redirect()->back()->with('success', 'Bulk VAT payment of ' . number_format($totalPaymentAmount, 2) . ' recorded successfully for ' . $clientsWithVat->count() . ' client(s).');
         }
 
         // Handle individual client payment
@@ -235,15 +231,17 @@ class VATSummaryController extends Controller
             // Calculate client's total VAT and unpaid amount
             $clientVat = $client->incomeEntries()
                 ->where('accounting_period_id', $period->id)
-                ->where('vat_amount', '>', 0)
+                ->where('vat_amount', '<>', 0)
                 ->sum('vat_amount');
 
-            $currentPaid = (float) ($client->vat_paid_amount ?? 0);
+            $currentPaid = (float) $period->vatPayments()
+                ->where('client_id', $client->id)
+                ->sum('payment_amount');
             $unpaidVat = max(0, $clientVat - $currentPaid);
 
             if ($validated['payment_amount'] > $unpaidVat) {
                 return redirect()->back()->withErrors([
-                    'payment_amount' => 'Payment amount cannot exceed unpaid VAT. Unpaid VAT: ৳' . number_format($unpaidVat, 2)
+                    'payment_amount' => 'Payment amount cannot exceed unpaid VAT. Unpaid VAT: ' . number_format($unpaidVat, 2)
                 ])->withInput();
             }
 
@@ -254,16 +252,7 @@ class VATSummaryController extends Controller
 
             $period->vatPayments()->create($validated);
 
-            // Update client VAT status (add to existing paid amount)
-            $newPaidAmount = $currentPaid + $validated['payment_amount'];
-            $fullyPaid = $newPaidAmount >= $clientVat;
-
-            $client->update([
-                'vat_paid' => $fullyPaid,
-                'vat_paid_amount' => $newPaidAmount,
-                'vat_chalan_number' => $validated['chalan_number'],
-                'vat_payment_date' => $validated['payment_date'],
-            ]);
+            $this->refreshClientVatState($client);
 
             return redirect()->back()->with('success', 'Individual VAT payment recorded successfully for ' . $client->name . '.');
         }
@@ -273,6 +262,8 @@ class VATSummaryController extends Controller
 
     public function deletePayment(VATPayment $payment)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $payment->accounting_period_id);
+
         // Check if this is part of a bulk payment (multiple records with same challan number)
         $isBulkPayment = VATPayment::where('accounting_period_id', $payment->accounting_period_id)
             ->where('chalan_number', $payment->chalan_number)
@@ -290,19 +281,17 @@ class VATSummaryController extends Controller
                 ->where('payment_type', 'bulk')
                 ->pluck('client_id');
 
-            // Reset all affected clients
-            Client::whereIn('id', $affectedClientIds)->update([
-                'vat_paid' => false,
-                'vat_paid_amount' => 0,
-                'vat_chalan_number' => null,
-                'vat_payment_date' => null,
-            ]);
-
             // Delete all payment records with this challan
             VATPayment::where('accounting_period_id', $periodId)
                 ->where('chalan_number', $chalanNumber)
                 ->where('payment_type', 'bulk')
                 ->delete();
+
+            foreach ($affectedClientIds->unique() as $clientId) {
+                if ($client = Client::find($clientId)) {
+                    $this->refreshClientVatState($client);
+                }
+            }
 
             // Delete file if exists
             if ($payment->chalan_slip && Storage::disk('public')->exists($payment->chalan_slip)) {
@@ -312,16 +301,6 @@ class VATSummaryController extends Controller
             return redirect()->back()->with('success', 'Bulk VAT payment deleted successfully for all clients.');
         }
 
-        // Individual payment - reset only that client
-        if ($payment->client_id) {
-            Client::where('id', $payment->client_id)->update([
-                'vat_paid' => false,
-                'vat_paid_amount' => 0,
-                'vat_chalan_number' => null,
-                'vat_payment_date' => null,
-            ]);
-        }
-
         // Delete file if exists (only for individual payments or last bulk payment)
         if ($payment->chalan_slip && Storage::disk('public')->exists($payment->chalan_slip)) {
             Storage::disk('public')->delete($payment->chalan_slip);
@@ -329,18 +308,21 @@ class VATSummaryController extends Controller
 
         $payment->delete();
 
+        if ($payment->client_id && ($client = Client::find($payment->client_id))) {
+            $this->refreshClientVatState($client);
+        }
+
         return redirect()->back()->with('success', 'VAT payment deleted successfully.');
     }
 
     public function report(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $periodIds = $selection['periodIds'];
 
-        $entries = IncomeEntry::where('accounting_period_id', $period->id)
-            ->where('vat_amount', '>', 0)
+        $entries = $this->filterBySelection(IncomeEntry::query(), $selection)
+            ->where('vat_amount', '<>', 0)
             ->orderBy('category', 'asc')
             ->orderBy('subcategory', 'asc')
             ->get();
@@ -357,8 +339,9 @@ class VATSummaryController extends Controller
         }
 
         $totalVat = $entries->sum('vat_amount');
-        $totalVatPayments = $period->total_vat_payments;
-        $vatBalance = $period->vat_balance;
+        $payments = $this->filterBySelection(VATPayment::query(), $selection, 'payment_date')->latest()->get();
+        $totalVatPayments = $payments->sum('payment_amount');
+        $vatBalance = $totalVat - $totalVatPayments;
 
         if ($request->query('type') === 'pdf') {
             $fileName = "vat-summary-report-" . now()->format('Y-m-d') . '.pdf';
@@ -369,7 +352,7 @@ class VATSummaryController extends Controller
                 'totalVat' => $totalVat,
                 'totalVatPayments' => $totalVatPayments,
                 'vatBalance' => $vatBalance,
-                'payments' => $period->vatPayments()->latest()->get(),
+                'payments' => $payments,
             ])->download($fileName);
         }
 
@@ -386,7 +369,7 @@ class VATSummaryController extends Controller
         // Payment History
         fputcsv($handle, ['VAT Payment History']);
         fputcsv($handle, ['Date', 'Amount', 'Chalan Number', 'Notes']);
-        foreach ($period->vatPayments as $payment) {
+        foreach ($payments as $payment) {
             fputcsv($handle, [
                 $payment->payment_date->format('Y-m-d'),
                 $payment->payment_amount,
@@ -415,5 +398,25 @@ class VATSummaryController extends Controller
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
         ]);
+    }
+
+    /** Keep legacy client VAT summary columns consistent with payment rows. */
+    private function refreshClientVatState(Client $client): void
+    {
+        $payments = VATPayment::query()
+            ->where('client_id', $client->id)
+            ->orderByDesc('payment_date')
+            ->orderByDesc('id')
+            ->get();
+        $paid = round((float) $payments->sum('payment_amount'), 2);
+        $vat = round((float) $client->incomeEntries()->sum('vat_amount'), 2);
+        $latest = $payments->first();
+
+        $client->forceFill([
+            'vat_paid' => $vat > 0 && $paid >= $vat,
+            'vat_paid_amount' => $paid,
+            'vat_chalan_number' => $latest?->chalan_number,
+            'vat_payment_date' => $latest?->payment_date,
+        ])->save();
     }
 }

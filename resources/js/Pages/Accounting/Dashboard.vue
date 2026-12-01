@@ -9,12 +9,8 @@
                         <h1 class="text-[32px] font-bold tracking-tight leading-none mb-2">Accounting Dashboard</h1>
                         <p class="text-blue-100/90 text-sm">Profit & Loss Overview - {{ period.name }}</p>
                     </div>
-                    <div class="flex items-center gap-3">
-                        <select class="px-4 py-2 pr-10 border border-gray-300 rounded-lg text-sm font-medium bg-white text-gray-900">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
+                    <div class="flex flex-wrap items-center gap-3">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
                         <span class="px-3 py-1 rounded-full text-xs font-bold capitalize" :class="statusClass(period.status)">
                             {{ period.status }}
                         </span>
@@ -52,11 +48,12 @@
 
             <!-- Key Metrics Grid -->
             <div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-                <div class="bg-white rounded-[20px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 relative overflow-hidden group hover:border-[#1d4ed8]/30 transition-colors">
-                    <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-blue-50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1 relative z-10">Total Revenue</p>
-                    <p class="text-2xl font-bold text-blue-900">{{ money(period.total_income) }}</p>
-                    <div class="mt-2 flex items-center text-xs text-blue-700">
+                <div class="relative overflow-hidden rounded-[20px] border border-blue-100 bg-gradient-to-br from-blue-50 via-white to-white p-5 shadow-[0_2px_12px_rgba(37,99,235,0.08)] transition-colors hover:border-blue-200 group">
+                    <div class="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-blue-100/70 opacity-70 transition-opacity group-hover:opacity-100"></div>
+                    <div class="relative z-10 mb-3 h-1 w-10 rounded-full bg-blue-500"></div>
+                    <p class="relative z-10 mb-1 text-xs font-semibold uppercase tracking-wider text-blue-700/70">Total Revenue</p>
+                    <p class="amount-text relative z-10 text-2xl font-bold text-blue-900">{{ money(period.total_income) }}</p>
+                    <div class="relative z-10 mt-2 flex items-center text-xs text-blue-700">
                         <svg class="w-4 h-4 mr-1" fill="currentColor" viewBox="0 0 20 20">
                             <path fill-rule="evenodd" d="M12 7a1 1 0 110-2h5a1 1 0 011 1v5a1 1 0 11-2 0V8.414l-4.293 4.293a1 1 0 01-1.414 0L8 10.414l-4.293 4.293a1 1 0 01-1.414-1.414l5-5a1 1 0 011.414 0L11 10.586 14.586 7H12z" clip-rule="evenodd"/>
                         </svg>
@@ -64,29 +61,32 @@
                     </div>
                 </div>
 
-                <div class="bg-white rounded-[20px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 relative overflow-hidden group hover:border-blue-200 transition-colors">
-                    <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-blue-50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1 relative z-10">Gross Profit</p>
-                    <p class="text-2xl font-bold text-gray-900 relative z-10">{{ money(period.gross_profit) }}</p>
-                    <div class="mt-2 text-xs font-medium text-blue-600 relative z-10">
+                <div class="relative overflow-hidden rounded-[20px] border border-emerald-100 bg-gradient-to-br from-emerald-50 via-white to-white p-5 shadow-[0_2px_12px_rgba(16,185,129,0.08)] transition-colors hover:border-emerald-200 group">
+                    <div class="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-emerald-100/70 opacity-70 transition-opacity group-hover:opacity-100"></div>
+                    <div class="relative z-10 mb-3 h-1 w-10 rounded-full bg-emerald-500"></div>
+                    <p class="relative z-10 mb-1 text-xs font-semibold uppercase tracking-wider text-emerald-700/70">Gross Profit</p>
+                    <p class="amount-text relative z-10 text-2xl font-bold text-emerald-900">{{ money(period.gross_profit) }}</p>
+                    <div class="relative z-10 mt-2 text-xs font-medium text-emerald-700">
                         {{ profitMargin(period.gross_profit, period.total_income) }}% margin
                     </div>
                 </div>
 
-                <div class="bg-white rounded-[20px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 relative overflow-hidden group hover:border-indigo-200 transition-colors">
-                    <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-indigo-50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1 relative z-10">Operating Profit</p>
-                    <p class="text-2xl font-bold text-gray-900 relative z-10">{{ money(period.operating_profit) }}</p>
-                    <div class="mt-2 text-xs font-medium text-indigo-600 relative z-10">
+                <div class="relative overflow-hidden rounded-[20px] border border-indigo-100 bg-gradient-to-br from-indigo-50 via-white to-white p-5 shadow-[0_2px_12px_rgba(79,70,229,0.08)] transition-colors hover:border-indigo-200 group">
+                    <div class="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-indigo-100/70 opacity-70 transition-opacity group-hover:opacity-100"></div>
+                    <div class="relative z-10 mb-3 h-1 w-10 rounded-full bg-indigo-500"></div>
+                    <p class="relative z-10 mb-1 text-xs font-semibold uppercase tracking-wider text-indigo-700/70">Operating Profit</p>
+                    <p class="amount-text relative z-10 text-2xl font-bold text-indigo-900">{{ money(period.operating_profit) }}</p>
+                    <div class="relative z-10 mt-2 text-xs font-medium text-indigo-700">
                         {{ profitMargin(period.operating_profit, period.total_income) }}% margin
                     </div>
                 </div>
 
-                <div class="bg-white rounded-[20px] p-5 shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 relative overflow-hidden group hover:border-purple-200 transition-colors">
-                    <div class="absolute -right-6 -bottom-6 w-24 h-24 bg-purple-50 rounded-full opacity-0 group-hover:opacity-100 transition-opacity"></div>
-                    <p class="text-xs font-semibold uppercase tracking-wider text-gray-400 mb-1 relative z-10">Net Profit</p>
-                    <p class="text-2xl font-bold text-gray-900 relative z-10">{{ money(period.net_profit_after_tax) }}</p>
-                    <div class="mt-2 text-xs font-medium text-purple-600 relative z-10">
+                <div class="relative overflow-hidden rounded-[20px] border border-purple-100 bg-gradient-to-br from-purple-50 via-white to-white p-5 shadow-[0_2px_12px_rgba(147,51,234,0.08)] transition-colors hover:border-purple-200 group">
+                    <div class="absolute -right-6 -bottom-6 h-24 w-24 rounded-full bg-purple-100/70 opacity-70 transition-opacity group-hover:opacity-100"></div>
+                    <div class="relative z-10 mb-3 h-1 w-10 rounded-full bg-purple-500"></div>
+                    <p class="relative z-10 mb-1 text-xs font-semibold uppercase tracking-wider text-purple-700/70">Net Profit</p>
+                    <p class="amount-text relative z-10 text-2xl font-bold text-purple-900">{{ money(period.net_profit_after_tax) }}</p>
+                    <div class="relative z-10 mt-2 text-xs font-medium text-purple-700">
                         {{ profitMargin(period.net_profit_after_tax, period.total_income) }}% margin
                     </div>
                 </div>
@@ -96,67 +96,82 @@
             <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6">
                 <h2 class="text-xl font-bold text-gray-900 mb-6">Financial Statement Summary</h2>
 
-                <div class="space-y-4">
+                <div class="divide-y divide-gray-200 border-y border-gray-200">
                     <!-- Revenue -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200">
-                        <span class="text-gray-700 font-medium">Total Revenue</span>
-                        <span class="text-xl font-bold text-blue-700">{{ money(period.total_income) }}</span>
+                    <div class="flex items-center justify-between gap-6 px-2 py-4">
+                        <span class="text-base font-medium text-gray-900">Total Revenue</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">{{ money(period.total_income) }}</span>
                     </div>
 
                     <!-- Cost of Sales -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200">
-                        <span class="text-gray-700 font-medium">Cost of Sales</span>
-                        <span class="text-xl font-bold text-red-700">({{ money(period.total_cost_of_sales) }})</span>
+                    <div class="flex items-center justify-between gap-6 px-2 py-4">
+                        <span class="text-base font-medium text-gray-900">Cost of Sales</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">({{ money(period.total_cost_of_sales) }})</span>
                     </div>
 
                     <!-- Gross Profit -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200 bg-blue-50 px-3 -mx-3 rounded">
-                        <span class="text-gray-900 font-bold">Gross Profit</span>
-                        <span class="text-2xl font-bold text-blue-700">{{ money(period.gross_profit) }}</span>
+                    <div class="flex items-center justify-between gap-6 border-t border-gray-900 px-2 py-4">
+                        <span class="text-base font-semibold text-gray-900">Gross Profit</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">{{ money(period.gross_profit) }}</span>
                     </div>
 
                     <!-- Operating Expenses -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200">
-                        <span class="text-gray-700 font-medium">Operating Expenses (with VAT &amp; Tax)</span>
-                        <span class="text-xl font-bold text-orange-700">({{ money(period.total_operating_expenses_total) }})</span>
+                    <div class="flex items-center justify-between gap-6 px-2 py-4">
+                        <span class="text-base font-medium text-gray-900">Operating Expenses (with VAT &amp; Tax)</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">({{ money(period.total_operating_expenses_total) }})</span>
                     </div>
 
                     <!-- Operating Profit -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200 bg-indigo-50 px-3 -mx-3 rounded">
-                        <span class="text-gray-900 font-bold">Operating Profit</span>
-                        <span class="text-2xl font-bold text-indigo-700">{{ money(period.operating_profit) }}</span>
+                    <div class="flex items-center justify-between gap-6 border-t border-gray-900 px-2 py-4">
+                        <span class="text-base font-semibold text-gray-900">Operating Profit</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">{{ money(period.operating_profit) }}</span>
                     </div>
 
                     <!-- Non-Operating -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200">
-                        <span class="text-gray-700 font-medium">Net Non-Operating</span>
-                        <span class="text-xl font-bold" :class="period.net_non_operating >= 0 ? 'text-cyan-700' : 'text-red-700'">
-                            {{ money(period.net_non_operating) }}
+                    <div class="flex items-center justify-between gap-6 px-2 py-4">
+                        <span class="text-base font-medium text-gray-900">Net Non-Operating</span>
+                        <span class="whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">
+                            <span class="amount-text">{{ money(period.net_non_operating) }}</span>
                         </span>
                     </div>
 
                     <!-- Net Profit Before Tax -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200 bg-blue-50 px-3 -mx-3 rounded">
-                        <span class="text-gray-900 font-bold">Net Profit Before Tax</span>
-                        <span class="text-2xl font-bold text-blue-700">{{ money(period.net_profit_before_tax) }}</span>
+                    <div class="flex items-center justify-between gap-6 border-t border-gray-900 px-2 py-4">
+                        <span class="text-base font-semibold text-gray-900">Net Profit Before Tax</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">{{ money(period.net_profit_before_tax) }}</span>
                     </div>
 
                     <!-- Tax -->
-                    <div class="flex justify-between items-center py-3 border-b border-gray-200">
-                        <span class="text-gray-700 font-medium">Tax Expenses</span>
-                        <span class="text-xl font-bold text-yellow-700">({{ money(period.total_tax) }})</span>
+                    <div class="flex items-center justify-between gap-6 px-2 py-4">
+                        <span class="text-base font-medium text-gray-900">Tax Expenses</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">({{ money(period.total_tax) }})</span>
                     </div>
 
                     <!-- Net Profit After Tax -->
-                    <div class="flex justify-between items-center py-4 bg-[#1d4ed8] text-white px-5 -mx-5 rounded-[16px] shadow-sm">
-                        <span class="text-lg font-bold">NET PROFIT AFTER TAX</span>
-                        <span class="text-3xl font-bold">{{ money(period.net_profit_after_tax) }}</span>
+                    <div class="flex items-center justify-between gap-6 border-y-2 border-gray-900 px-2 py-4">
+                        <span class="text-base font-semibold text-gray-900">Net Profit After Tax</span>
+                        <span class="amount-text whitespace-nowrap text-base font-semibold tabular-nums text-gray-900">{{ money(period.net_profit_after_tax) }}</span>
                     </div>
                 </div>
             </div>
 
             <!-- Quick Links -->
-            <div class="grid grid-cols-2 md:grid-cols-5 gap-4">
+            <div class="grid grid-cols-2 md:grid-cols-3 gap-4">
+                <Link href="/accounting/client-payments" class="bg-white rounded-[20px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-4 hover:shadow-md transition-all hover:-translate-y-1">
+                    <div class="flex items-center gap-3">
+                        <div class="w-10 h-10 bg-emerald-100 rounded-lg flex items-center justify-center">
+                            <svg class="w-5 h-5 text-emerald-700" fill="currentColor" viewBox="0 0 20 20">
+                                <path d="M4 4a2 2 0 00-2 2v1h16V6a2 2 0 00-2-2H4z"/>
+                                <path fill-rule="evenodd" d="M18 9H2v5a2 2 0 002 2h12a2 2 0 002-2V9zM4 13a1 1 0 011-1h1a1 1 0 110 2H5a1 1 0 01-1-1zm5-1a1 1 0 100 2h1a1 1 0 100-2H9z" clip-rule="evenodd"/>
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="text-sm font-semibold text-gray-900">Client Payments</p>
+                            <p class="text-xs text-gray-500">Collect dues</p>
+                        </div>
+                    </div>
+                </Link>
+
                 <Link href="/accounting/income/travel-tourism" class="bg-white rounded-[20px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-4 hover:shadow-md transition-all hover:-translate-y-1">
                     <div class="flex items-center gap-3">
                         <div class="w-10 h-10 bg-blue-100 rounded-lg flex items-center justify-center">
@@ -238,6 +253,7 @@
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
 import { Pie, Doughnut, Line } from 'vue-chartjs';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 import {
     Chart as ChartJS,
     ArcElement,
@@ -265,14 +281,15 @@ ChartJS.register(
 const props = defineProps({
     period: Object,
     periods: Array,
+    dateRange: Object,
     incomeBreakdown: Object,
     expenseBreakdown: Object,
     plOverview: Object,
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const profitMargin = (profit, revenue) => {
@@ -403,7 +420,7 @@ const pieChartOptions = {
                 label: function(context) {
                     const label = context.label || '';
                     const value = context.parsed || 0;
-                    const formatted = '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+                    const formatted = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
                     const total = context.dataset.data.reduce((a, b) => a + b, 0);
                     const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
                     return `${label}: ${formatted} (${percentage}%)`;
@@ -447,7 +464,7 @@ const doughnutChartOptions = {
                 label: function(context) {
                     const label = context.label || '';
                     const value = context.parsed || 0;
-                    const formatted = '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+                    const formatted = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
                     const total = context.dataset.data.reduce((a, b) => a + b, 0);
                     const percentage = total > 0 ? ((value / total) * 100).toFixed(1) : 0;
                     return `${label}: ${formatted} (${percentage}%)`;
@@ -478,7 +495,7 @@ const lineChartOptions = {
             ticks: {
                 font: { size: 11 },
                 callback: function(value) {
-                    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+                    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
                 },
             },
         },
@@ -516,7 +533,7 @@ const lineChartOptions = {
                 label: function(context) {
                     const label = context.dataset.label || '';
                     const value = context.parsed.y || 0;
-                    const formatted = '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+                    const formatted = new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
                     return `${label}: ${formatted}`;
                 },
             },

@@ -2,37 +2,25 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Services\AccountingPeriodGuard;
 use App\Models\Client;
+use App\Models\CostOfSale;
+use App\Models\IncomeEntry;
+use App\Models\NonOperatingEntry;
 use App\Models\OfficeStaff;
+use App\Models\OperatingExpense;
 use App\Models\TaxEntry;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class TaxController extends Controller
+class TaxController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $periods = $selection['periods'];
 
         // Get all clients for selection dropdown
         $clients = Client::select('id', 'name', 'passport_number')
@@ -44,7 +32,7 @@ class TaxController extends Controller
             ->get();
 
         // Get tax entries for this period
-        $entries = TaxEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(TaxEntry::query(), $selection)
             ->with('client:id,name,mobile', 'staff:id,name')
             ->orderBy('tax_type', 'asc')
             ->orderBy('created_at', 'desc')
@@ -60,23 +48,25 @@ class TaxController extends Controller
         $totalTax = $totalCurrentTax + $totalDeferredTax;
 
         // Get net profit before tax for reference
-        $period->load(['incomeEntries', 'costOfSales', 'operatingExpenses', 'nonOperatingEntries']);
-        $netProfitBeforeTax = $period->net_profit_before_tax;
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
+        $nonOperatingEntries = $this->filterBySelection(NonOperatingEntry::query(), $selection)->get();
+        $grossProfit = $incomeEntries->sum('amount') - $costOfSales->sum('amount');
+        $operatingProfit = $grossProfit
+            - $operatingExpenses->sum('amount')
+            - $operatingExpenses->sum('vat_amount')
+            - $operatingExpenses->sum('tax_amount');
+        $netOperatingIncome = $nonOperatingEntries->where('type', 'income')->sum('amount');
+        $netOperatingExpenses = $nonOperatingEntries->where('type', 'expense')
+            ->sum(fn ($entry) => (float) $entry->amount + (float) $entry->tax_amount);
+        $netProfitBeforeTax = $operatingProfit + $netOperatingIncome - $netOperatingExpenses;
         $netProfitAfterTax = $netProfitBeforeTax - $totalTax;
 
         return Inertia::render('Accounting/Tax/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'currentTaxEntries' => $currentTaxEntries->map(fn($e) => [
                 'id' => $e->id,
                 'client_id' => $e->client_id,
@@ -142,6 +132,8 @@ class TaxController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) ($validated['accounting_period_id'] ?? 0));
+
         if (!empty($validated['staff_id'])) {
             $validated['client_id'] = null;
         } elseif (!empty($validated['client_id'])) {
@@ -163,6 +155,8 @@ class TaxController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) $taxEntry->accounting_period_id);
+
         if (!empty($validated['staff_id'])) {
             $validated['client_id'] = null;
         } elseif (!empty($validated['client_id'])) {
@@ -176,6 +170,8 @@ class TaxController extends Controller
 
     public function destroy(TaxEntry $taxEntry)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $taxEntry->accounting_period_id);
+
         $taxEntry->delete();
 
         return redirect()->back()->with('success', 'Tax entry deleted successfully.');
@@ -183,12 +179,10 @@ class TaxController extends Controller
 
     public function report(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
-        $entries = TaxEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(TaxEntry::query(), $selection)
             ->with('client:id,name,mobile', 'staff:id,name')
             ->orderBy('tax_type', 'asc')
             ->orderBy('created_at', 'desc')
@@ -200,8 +194,19 @@ class TaxController extends Controller
         $totalDeferredTax = $deferredTaxEntries->sum('amount');
         $totalTax = $totalCurrentTax + $totalDeferredTax;
 
-        $period->load(['incomeEntries', 'costOfSales', 'operatingExpenses', 'nonOperatingEntries']);
-        $netProfitBeforeTax = $period->net_profit_before_tax;
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
+        $nonOperatingEntries = $this->filterBySelection(NonOperatingEntry::query(), $selection)->get();
+        $grossProfit = $incomeEntries->sum('amount') - $costOfSales->sum('amount');
+        $operatingProfit = $grossProfit
+            - $operatingExpenses->sum('amount')
+            - $operatingExpenses->sum('vat_amount')
+            - $operatingExpenses->sum('tax_amount');
+        $netOperatingIncome = $nonOperatingEntries->where('type', 'income')->sum('amount');
+        $netOperatingExpenses = $nonOperatingEntries->where('type', 'expense')
+            ->sum(fn ($entry) => (float) $entry->amount + (float) $entry->tax_amount);
+        $netProfitBeforeTax = $operatingProfit + $netOperatingIncome - $netOperatingExpenses;
         $netProfitAfterTax = $netProfitBeforeTax - $totalTax;
 
         if ($request->query('type') === 'pdf') {

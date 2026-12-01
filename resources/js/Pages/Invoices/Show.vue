@@ -14,8 +14,15 @@
                 >
                     Back to list
                 </Link>
+                <Link
+                    :href="route('invoices.refund', invoice.id)"
+                    class="inline-flex items-center gap-2 rounded-full border border-rose-200 bg-rose-50 px-5 py-2.5 text-sm font-semibold text-rose-700 transition-colors hover:bg-rose-100"
+                >
+                    <font-awesome-icon icon="hand-holding-dollar" class="h-3.5 w-3.5" />
+                    Refund
+                </Link>
+                <!-- The route rebuilds the PDF when none is stored. -->
                 <a
-                    v-if="invoice.pdf_path"
                     :href="route('invoices.download', invoice.id)"
                     class="inline-flex items-center gap-2 rounded-full bg-[#1d4ed8] px-5 py-2.5 text-sm font-semibold text-white hover:bg-[#154130] transition-colors shadow-sm"
                 >
@@ -54,7 +61,7 @@
                             <th class="px-3 py-2 text-right">Discount</th>
                             <th class="px-3 py-2 text-right">VAT %</th>
                             <th class="px-3 py-2 text-right">VAT Amt</th>
-                            <th class="px-3 py-2 text-right">Line Total</th>
+                            <th class="px-3 py-2 text-right">Total Amount With VAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -62,11 +69,11 @@
                             <td class="px-3 py-2 font-semibold text-gray-700">{{ item.sl }}</td>
                             <td class="px-3 py-2 text-gray-700">{{ item.service_description }}</td>
                             <td class="px-3 py-2 text-right">{{ item.quantity }}</td>
-                            <td class="px-3 py-2 text-right">{{ money(item.unit_price) }}</td>
-                            <td class="px-3 py-2 text-right">{{ money(item.discount_amount) }}</td>
+                            <td class="amount-text px-3 py-2 text-right">{{ money(item.unit_price) }}</td>
+                            <td class="amount-text px-3 py-2 text-right">{{ money(item.discount_amount) }}</td>
                             <td class="px-3 py-2 text-right">{{ item.vat_rate }}%</td>
-                            <td class="px-3 py-2 text-right">{{ money(item.vat_amount) }}</td>
-                            <td class="px-3 py-2 text-right font-semibold text-gray-900">{{ money(item.line_total) }}</td>
+                            <td class="amount-text px-3 py-2 text-right">{{ money(item.vat_amount) }}</td>
+                            <td class="amount-text px-3 py-2 text-right font-semibold text-gray-900">{{ money(item.line_total) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -105,8 +112,8 @@ const props = defineProps({
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 };
 
 const capitalize = (text) => {
@@ -135,7 +142,7 @@ const InfoRow = defineComponent({
         return () =>
             h('div', { class: 'space-y-1' }, [
                 h('div', { class: 'text-xs font-semibold text-gray-500 uppercase' }, props.label),
-                h('div', { class: 'text-sm font-medium text-gray-900' }, props.value),
+                h('div', { class: `text-sm font-medium text-gray-900${String(props.label).toLowerCase() === 'email' ? ' email-value' : ''}` }, props.value),
             ]);
     },
 });

@@ -13,7 +13,7 @@
     @include('pdfs.partials.company_header')
 
     <h1>Tax Report</h1>
-    <p>All Periods Summary</p>
+    <p>{{ $dateRange['label'] ?? 'All Periods Summary' }}</p>
 
     <table>
         <thead>
@@ -55,12 +55,12 @@
         <tbody>
             @forelse($periods as $period)
                 <tr>
-                    <td>{{ $period->name }}</td>
-                    <td>{{ $period->start_date->format('Y-m-d') }} - {{ $period->end_date->format('Y-m-d') }}</td>
-                    <td>{{ $period->total_tax }}</td>
-                    <td>{{ $period->total_tax_payments }}</td>
-                    <td>{{ $period->tax_balance }}</td>
-                    <td>{{ ucfirst($period->status) }}</td>
+                    <td>{{ $period['name'] }}</td>
+                    <td>{{ $period['start_date'] }} - {{ $period['end_date'] }}</td>
+                    <td>{{ $period['total_tax'] }}</td>
+                    <td>{{ $period['total_payments'] }}</td>
+                    <td>{{ $period['balance'] }}</td>
+                    <td>{{ ucfirst($period['status']) }}</td>
                 </tr>
             @empty
                 <tr>

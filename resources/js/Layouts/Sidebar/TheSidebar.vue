@@ -24,7 +24,7 @@
         >
             <div class="flex items-center gap-3">
                 <div class="flex items-center justify-center w-10 h-10 rounded-xl bg-white shadow-lg flex-shrink-0 overflow-hidden p-1">
-                    <img src="/images/zulia.jpeg" alt="Logo" class="w-full h-full object-contain" />
+                    <img :src="logoUrl" alt="Logo" class="w-full h-full object-contain" />
                 </div>
                 <div v-if="!sidebarCollapsed" class="min-w-0">
                     <p class="text-white font-bold text-[12px] leading-snug tracking-wide">{{ appName }}</p>
@@ -108,14 +108,63 @@
                     </ul>
                 </li>
 
-                <!-- Airline Tickets -->
-                <li v-if="matchesSearch('Airline Tickets')">
-                    <Link href="/airline-tickets" :class="linkClass('/airline-tickets')" :title="sidebarCollapsed ? 'Airline Tickets' : ''">
-                        <div :class="iconBox(isActivePath('/airline-tickets'), 'lg', 'sky')">
-                            <font-awesome-icon icon="plane-departure" :class="iconFa(isActivePath('/airline-tickets'), 'lg', 'sky')" />
+                <!-- Services -->
+                <li v-if="servicesVisible">
+                    <button type="button" :class="dropdownBtnClass(servicePaths)" @click="handleToggleServices" :title="sidebarCollapsed ? 'Services' : ''">
+                        <div :class="iconBox(isAnyChildActive(servicePaths), 'lg', 'sky')">
+                            <font-awesome-icon icon="briefcase" :class="iconFa(isAnyChildActive(servicePaths), 'lg', 'sky')" />
                         </div>
-                        <span v-if="!sidebarCollapsed" class="ml-3">Airline Tickets</span>
-                    </Link>
+                        <span v-if="!sidebarCollapsed" class="flex-1 ml-3 text-left whitespace-nowrap">Services</span>
+                        <svg v-if="!sidebarCollapsed" class="w-3 h-3 transition-transform duration-200" :class="{ 'rotate-180': servicesOpen }" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                            <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4" />
+                        </svg>
+                    </button>
+                    <ul v-show="servicesOpen && !sidebarCollapsed" class="py-2 space-y-2 ml-3">
+                        <template v-for="item in serviceMenu" :key="item.slug">
+                            <li v-if="serviceItemVisible(item)">
+                                <button
+                                    type="button"
+                                    :class="dropdownBtnClass(item.paths)"
+                                    @click="toggleService(item)"
+                                    :title="sidebarCollapsed ? item.label : ''"
+                                >
+                                    <div :class="iconBox(isAnyChildActive(item.paths), 'lg', item.color)">
+                                        <font-awesome-icon :icon="item.icon" :class="iconFa(isAnyChildActive(item.paths), 'lg', item.color)" />
+                                    </div>
+                                    <span v-if="!sidebarCollapsed" class="flex-1 ml-3 text-left whitespace-nowrap">{{ item.label }}</span>
+                                    <svg v-if="!sidebarCollapsed" class="w-3 h-3 transition-transform duration-200" :class="{ 'rotate-180': item.open }" aria-hidden="true" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 10 6">
+                                        <path stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="m1 1 4 4 4-4" />
+                                    </svg>
+                                </button>
+                                <ul v-show="item.open && !sidebarCollapsed" class="py-2 space-y-2 ml-3">
+                                    <li v-if="matchesSearch(item.listLabel)">
+                                        <Link :href="item.listHref" :class="subLinkClass(item.listHref)">
+                                            <div :class="iconBox(currentPath === item.listHref, 'sm', item.color)">
+                                                <font-awesome-icon icon="list" :class="iconFa(currentPath === item.listHref, 'sm', item.color)" />
+                                            </div>
+                                            <span class="ml-3">{{ item.listLabel }}</span>
+                                        </Link>
+                                    </li>
+                                    <li v-if="matchesSearch(item.addLabel)">
+                                        <Link :href="item.createHref" :class="subLinkClass(item.createHref)">
+                                            <div :class="iconBox(currentPath === item.createHref, 'sm', item.color)">
+                                                <font-awesome-icon icon="plus" :class="iconFa(currentPath === item.createHref, 'sm', item.color)" />
+                                            </div>
+                                            <span class="ml-3">{{ item.addLabel }}</span>
+                                        </Link>
+                                    </li>
+                                    <li v-if="matchesSearch(item.paymentLabel)">
+                                        <Link :href="item.paymentHref" :class="subLinkClass(item.paymentHref)">
+                                            <div :class="iconBox(currentPath === item.paymentHref, 'sm', item.color)">
+                                                <font-awesome-icon icon="money-check-dollar" :class="iconFa(currentPath === item.paymentHref, 'sm', item.color)" />
+                                            </div>
+                                            <span class="ml-3">{{ item.paymentLabel }}</span>
+                                        </Link>
+                                    </li>
+                                </ul>
+                            </li>
+                        </template>
+                    </ul>
                 </li>
 
                 <!-- Registrations -->
@@ -246,6 +295,38 @@
                                     <font-awesome-icon icon="gauge" :class="iconFa(isActivePath('/accounting', true), 'sm', 'teal')" />
                                 </div>
                                 <span class="ml-3">Dashboard</span>
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href="/accounting/client-payments" :class="linkClass('/accounting/client-payments')">
+                                <div :class="iconBox(isActivePath('/accounting/client-payments'), 'sm', 'teal')">
+                                    <font-awesome-icon icon="wallet" :class="iconFa(isActivePath('/accounting/client-payments'), 'sm', 'teal')" />
+                                </div>
+                                <span class="ml-3">Client Payments</span>
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href="/accounting/supplier-payments" :class="linkClass('/accounting/supplier-payments')">
+                                <div :class="iconBox(isActivePath('/accounting/supplier-payments'), 'sm', 'teal')">
+                                    <font-awesome-icon icon="hand-holding-dollar" :class="iconFa(isActivePath('/accounting/supplier-payments'), 'sm', 'teal')" />
+                                </div>
+                                <span class="ml-3">Supplier Payments</span>
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href="/accounting/cash-book" :class="linkClass('/accounting/cash-book')">
+                                <div :class="iconBox(isActivePath('/accounting/cash-book'), 'sm', 'teal')">
+                                    <font-awesome-icon icon="money-bills" :class="iconFa(isActivePath('/accounting/cash-book'), 'sm', 'teal')" />
+                                </div>
+                                <span class="ml-3">Cash Book</span>
+                            </Link>
+                        </li>
+                        <li>
+                            <Link href="/accounting/periods" :class="linkClass('/accounting/periods')">
+                                <div :class="iconBox(isActivePath('/accounting/periods'), 'sm', 'teal')">
+                                    <font-awesome-icon icon="lock" :class="iconFa(isActivePath('/accounting/periods'), 'sm', 'teal')" />
+                                </div>
+                                <span class="ml-3">Accounting Periods</span>
                             </Link>
                         </li>
                         <li>
@@ -446,6 +527,46 @@
                         </svg>
                     </button>
                     <ul v-show="reportsOpen && !sidebarCollapsed" class="py-2 space-y-2 ml-3">
+                        <li v-if="canViewPaymentReports && matchesSearch('Payment Ledger')">
+                            <Link href="/reports/payment-ledger" :class="linkClass('/reports/payment-ledger', true)">
+                                <div :class="iconBox(isActivePath('/reports/payment-ledger', true), 'sm', 'rose')">
+                                    <font-awesome-icon icon="file-lines" :class="iconFa(isActivePath('/reports/payment-ledger', true), 'sm', 'rose')" />
+                                </div>
+                                <span class="ml-3">Payment Ledger</span>
+                            </Link>
+                        </li>
+                        <li v-if="canViewPaymentReports && matchesSearch('Payment Method Report')">
+                            <Link href="/reports/payment-methods" :class="linkClass('/reports/payment-methods', true)">
+                                <div :class="iconBox(isActivePath('/reports/payment-methods', true), 'sm', 'rose')">
+                                    <font-awesome-icon icon="money-bills" :class="iconFa(isActivePath('/reports/payment-methods', true), 'sm', 'rose')" />
+                                </div>
+                                <span class="ml-3">Payment Method Report</span>
+                            </Link>
+                        </li>
+                        <li v-if="canViewPaymentReports && matchesSearch('Outstanding Due Report')">
+                            <Link href="/reports/outstanding-dues" :class="linkClass('/reports/outstanding-dues', true)">
+                                <div :class="iconBox(isActivePath('/reports/outstanding-dues', true), 'sm', 'rose')">
+                                    <font-awesome-icon icon="money-check-dollar" :class="iconFa(isActivePath('/reports/outstanding-dues', true), 'sm', 'rose')" />
+                                </div>
+                                <span class="ml-3">Outstanding Due Report</span>
+                            </Link>
+                        </li>
+                        <li v-if="canViewPaymentReports && matchesSearch('Uninvoiced Bookings')">
+                            <Link href="/reports/uninvoiced-bookings" :class="linkClass('/reports/uninvoiced-bookings', true)">
+                                <div :class="iconBox(isActivePath('/reports/uninvoiced-bookings', true), 'sm', 'rose')">
+                                    <font-awesome-icon icon="file-invoice" :class="iconFa(isActivePath('/reports/uninvoiced-bookings', true), 'sm', 'rose')" />
+                                </div>
+                                <span class="ml-3">Uninvoiced Bookings</span>
+                            </Link>
+                        </li>
+                        <li v-if="canViewPaymentReports && matchesSearch('Service Collection Report')">
+                            <Link href="/reports/service-collections" :class="linkClass('/reports/service-collections', true)">
+                                <div :class="iconBox(isActivePath('/reports/service-collections', true), 'sm', 'rose')">
+                                    <font-awesome-icon icon="chart-line" :class="iconFa(isActivePath('/reports/service-collections', true), 'sm', 'rose')" />
+                                </div>
+                                <span class="ml-3">Service Collection Report</span>
+                            </Link>
+                        </li>
                         <li v-if="matchesSearch('Refund Report')">
                             <Link href="/reports/refund-report" :class="linkClass('/reports/refund-report', true)">
                                 <div :class="iconBox(isActivePath('/reports/refund-report', true), 'sm', 'rose')">
@@ -486,6 +607,16 @@
                             </Link>
                         </li>
                     </ul>
+                </li>
+
+                <!-- Portal Management -->
+                <li v-if="portalVisible && portalSearchVisible">
+                    <Link href="/portals" :class="linkClass('/portals')" :title="sidebarCollapsed ? 'Portals' : ''">
+                        <div :class="iconBox(isActivePath('/portals'), 'lg', 'indigo')">
+                            <font-awesome-icon icon="user-shield" :class="iconFa(isActivePath('/portals'), 'lg', 'indigo')" />
+                        </div>
+                        <span v-if="!sidebarCollapsed" class="ml-3">Portals</span>
+                    </Link>
                 </li>
 
                 <!-- Settings -->
@@ -543,7 +674,7 @@
 
 <script setup>
 import { Link, usePage, router } from "@inertiajs/vue3";
-import { computed, ref, watch } from "vue";
+import { computed, reactive, ref, watch } from "vue";
 import Modal from "@/Components/Modal.vue";
 import { useSidebar } from "@/Composables/useSidebar";
 
@@ -552,7 +683,8 @@ const { sidebarCollapsed, toggleSidebar } = useSidebar();
 const $page = usePage();
 const userPermissions = computed(() => $page.props.userPermissions || []);
 const userRoles = computed(() => $page.props.userRoles || []);
-const appName = computed(() => $page.props.settings?.app_name || "Zulia");
+const appName = computed(() => $page.props.settings?.app_name || "Aurora Digital Labs");
+const logoUrl = computed(() => $page.props.settings?.logo_url || "/images/aurora.jpeg");
 
 const hasPermission = (permission) =>
     userPermissions.value.includes(permission) ||
@@ -577,6 +709,12 @@ const showAccounting = computed(() => hasPermission("accounting.view"));
 const showReports = computed(() =>
     hasPermission("accounting.view") || hasPermission("reports.view") ||
     hasPermission("reports.*") || hasPermission("invoice.view") || hasPermission("client.view")
+);
+const portalVisible = computed(() =>
+    isAdmin.value || hasPermission("agent.update")
+);
+const canViewPaymentReports = computed(() =>
+    hasPermission("accounting.view") || hasPermission("reports.view") || hasPermission("reports.*")
 );
 
 const currentPath = computed(() => $page.url.split("?")[0]);
@@ -658,7 +796,105 @@ const searchQuery = ref("");
 const sq = computed(() => searchQuery.value.toLowerCase().trim());
 const matchesSearch = (label) => !sq.value || label.toLowerCase().includes(sq.value);
 
-const operationsVisible = computed(() => matchesSearch("Operations") || matchesSearch("Quotation") || matchesSearch("Invoice") || matchesSearch("Airline Tickets"));
+const operationsVisible = computed(() => matchesSearch("Operations") || matchesSearch("Quotation") || matchesSearch("Invoice"));
+const portalSearchVisible = computed(() => matchesSearch("Portal") || matchesSearch("Agent Portal"));
+// --- Service modules (each one has its own list, add and payment submenu) ---
+const serviceMenu = reactive([
+    {
+        slug: "airline-tickets",
+        label: "Air Ticket",
+        listLabel: "Air Ticket List",
+        addLabel: "Add Ticket",
+        paymentLabel: "Payment Air Ticket",
+        listHref: "/airline-tickets",
+        createHref: "/airline-tickets/create",
+        paymentHref: "/airline-tickets/payments",
+        paths: ["/airline-tickets"],
+        icon: "plane-departure",
+        color: "sky",
+        open: false,
+    },
+    {
+        slug: "visas",
+        label: "Visa Processing",
+        listLabel: "Visa Processing List",
+        addLabel: "Add Visa Processing",
+        paymentLabel: "Payment Visa Processing",
+        listHref: "/visas",
+        createHref: "/visas/create",
+        paymentHref: "/visas/payments",
+        paths: ["/visas"],
+        icon: "passport",
+        color: "violet",
+        open: false,
+    },
+    {
+        slug: "hotel-bookings",
+        label: "Hotel Booking",
+        listLabel: "Hotel Booking List",
+        addLabel: "Add Hotel Booking",
+        paymentLabel: "Payment Hotel Booking",
+        listHref: "/hotel-bookings",
+        createHref: "/hotel-bookings/create",
+        paymentHref: "/hotel-bookings/payments",
+        paths: ["/hotel-bookings"],
+        icon: "hotel",
+        color: "teal",
+        open: false,
+    },
+    {
+        slug: "transport-bookings",
+        label: "Transport",
+        listLabel: "Transport List",
+        addLabel: "Add Transport",
+        paymentLabel: "Payment Transport",
+        listHref: "/transport-bookings",
+        createHref: "/transport-bookings/create",
+        paymentHref: "/transport-bookings/payments",
+        paths: ["/transport-bookings"],
+        icon: "van-shuttle",
+        color: "amber",
+        open: false,
+    },
+    {
+        slug: "tour-packages",
+        label: "Tour Packages",
+        listLabel: "Tour Packages List",
+        addLabel: "Add Tour Package",
+        paymentLabel: "Payment Tour Packages",
+        listHref: "/tour-packages",
+        createHref: "/tour-packages/create",
+        paymentHref: "/tour-packages/payments",
+        paths: ["/tour-packages"],
+        icon: "umbrella-beach",
+        color: "rose",
+        open: false,
+    },
+    {
+        slug: "other-services",
+        label: "Others",
+        listLabel: "Others List",
+        addLabel: "Add Others",
+        paymentLabel: "Payment Others",
+        listHref: "/other-services",
+        createHref: "/other-services/create",
+        paymentHref: "/other-services/payments",
+        paths: ["/other-services"],
+        icon: "screwdriver-wrench",
+        color: "indigo",
+        open: false,
+    },
+]);
+
+const serviceItemVisible = (item) =>
+    matchesSearch("Services") || matchesSearch(item.label) || matchesSearch(item.listLabel) ||
+    matchesSearch(item.addLabel) || matchesSearch(item.paymentLabel);
+const servicePaths = serviceMenu.flatMap((item) => item.paths);
+const servicesVisible = computed(() =>
+    matchesSearch("Services") || serviceMenu.some((item) => serviceItemVisible(item))
+);
+const servicesOpen = ref(false);
+
 const registrationsVisible = computed(() =>
     matchesSearch("Registrations") || matchesSearch("Clients") || matchesSearch("Agents") ||
     matchesSearch("Office Staff") || matchesSearch("Vendors") || matchesSearch("Foreign Companies")
@@ -668,12 +904,20 @@ const databaseVisible = computed(() =>
     matchesSearch("Office Staff") || matchesSearch("Vendors") || matchesSearch("Foreign Companies")
 );
 const accountingVisible = computed(() => matchesSearch("Accounts") || !sq.value);
-const reportsVisible = computed(() => matchesSearch("Reports") || matchesSearch("Refund Report"));
+const reportsVisible = computed(() =>
+    matchesSearch("Reports") || matchesSearch("Payment Ledger") ||
+    matchesSearch("Payment Method Report") || matchesSearch("Outstanding Due Report") ||
+    matchesSearch("Service Collection Report") || matchesSearch("Refund Report")
+);
 const accessVisible = computed(() => matchesSearch("ACL") || matchesSearch("Users") || matchesSearch("Roles"));
 
 watch(sq, (val) => {
     if (val) {
         if (operationsVisible.value) operationsOpen.value = true;
+        if (servicesVisible.value) servicesOpen.value = true;
+        serviceMenu.forEach((item) => {
+            if (serviceItemVisible(item)) item.open = true;
+        });
         if (registrationsVisible.value) registrationsOpen.value = true;
         if (databaseVisible.value) databaseOpen.value = true;
         if (accountingVisible.value) accountingOpen.value = true;
@@ -691,6 +935,21 @@ const operationsOpen = ref(false);
 const handleToggleOperations = () => {
     if (sidebarCollapsed.value) { toggleSidebar(); operationsOpen.value = true; return; }
     operationsOpen.value = !operationsOpen.value;
+};
+
+const handleToggleServices = () => {
+    if (sidebarCollapsed.value) { toggleSidebar(); servicesOpen.value = true; return; }
+    servicesOpen.value = !servicesOpen.value;
+};
+
+const toggleService = (item) => {
+    if (sidebarCollapsed.value) {
+        toggleSidebar();
+        item.open = true;
+        return;
+    }
+
+    item.open = !item.open;
 };
 
 const registrationsOpen = ref(false);

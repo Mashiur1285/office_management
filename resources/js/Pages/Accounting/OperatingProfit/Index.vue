@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Period: {{ period.name }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="route('accounting.operating-profit.report')" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.operating-profit.report', { start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
-                        <a :href="route('accounting.operating-profit.report', { type: 'pdf' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <a :href="route('accounting.operating-profit.report', { type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-pdf text-red-600"></i>
                             PDF
                         </a>
@@ -34,17 +30,17 @@
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Gross Profit</p>
                             <Link href="/accounting/gross-profit" class="text-[32px] font-bold text-[#1d4ed8] leading-none hover:text-[#1e40af] transition-colors">
-                                {{ money(grossProfit) }}
+                                <span class="amount-text">{{ money(grossProfit) }}</span>
                             </Link>
                         </div>
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Operating Expenses (with VAT &amp; Tax)</p>
-                            <p class="text-[32px] font-bold text-red-600 leading-none">{{ money(totalOperatingExpensesWithVatTax) }}</p>
+                            <p class="amount-text text-[32px] font-bold text-red-600 leading-none">{{ money(totalOperatingExpensesWithVatTax) }}</p>
                         </div>
                         <div class="bg-white rounded-[24px] shadow-[0_4px_12px_rgba(0,0,0,0.05)] border-2 border-[#1d4ed8] p-6 flex flex-col justify-center transform scale-105">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Net Operating Profit</p>
                             <p class="text-[36px] font-bold leading-none" :class="operatingProfit >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
-                                {{ money(operatingProfit) }}
+                                <span class="amount-text">{{ money(operatingProfit) }}</span>
                             </p>
                         </div>
                     </div>
@@ -86,16 +82,16 @@
                                 <span class="font-bold">Employee & Manpower</span>
                             </Link>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-gray-900">{{ money(expensesByCategory.employee_manpower.amount) }}</span>
+                                <span class="amount-text font-semibold text-gray-900">{{ money(expensesByCategory.employee_manpower.amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-red-500">{{ money(expensesByCategory.employee_manpower.vat_amount) }}</span>
+                                <span class="amount-text font-semibold text-red-500">{{ money(expensesByCategory.employee_manpower.vat_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-amber-500">{{ money(expensesByCategory.employee_manpower.tax_amount) }}</span>
+                                <span class="amount-text font-semibold text-amber-500">{{ money(expensesByCategory.employee_manpower.tax_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.employee_manpower.total) }}</span>
+                                <span class="amount-text text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.employee_manpower.total) }}</span>
                             </div>
                         </div>
                     </li>
@@ -108,16 +104,16 @@
                                 <span class="font-bold">Administrative</span>
                             </Link>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-gray-900">{{ money(expensesByCategory.administrative.amount) }}</span>
+                                <span class="amount-text font-semibold text-gray-900">{{ money(expensesByCategory.administrative.amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-red-500">{{ money(expensesByCategory.administrative.vat_amount) }}</span>
+                                <span class="amount-text font-semibold text-red-500">{{ money(expensesByCategory.administrative.vat_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-amber-500">{{ money(expensesByCategory.administrative.tax_amount) }}</span>
+                                <span class="amount-text font-semibold text-amber-500">{{ money(expensesByCategory.administrative.tax_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.administrative.total) }}</span>
+                                <span class="amount-text text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.administrative.total) }}</span>
                             </div>
                         </div>
                     </li>
@@ -130,16 +126,16 @@
                                 <span class="font-bold">Selling & Marketing</span>
                             </Link>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-gray-900">{{ money(expensesByCategory.selling_marketing.amount) }}</span>
+                                <span class="amount-text font-semibold text-gray-900">{{ money(expensesByCategory.selling_marketing.amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-red-500">{{ money(expensesByCategory.selling_marketing.vat_amount) }}</span>
+                                <span class="amount-text font-semibold text-red-500">{{ money(expensesByCategory.selling_marketing.vat_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-amber-500">{{ money(expensesByCategory.selling_marketing.tax_amount) }}</span>
+                                <span class="amount-text font-semibold text-amber-500">{{ money(expensesByCategory.selling_marketing.tax_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.selling_marketing.total) }}</span>
+                                <span class="amount-text text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.selling_marketing.total) }}</span>
                             </div>
                         </div>
                     </li>
@@ -152,16 +148,16 @@
                                 <span class="font-bold">General</span>
                             </Link>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-gray-900">{{ money(expensesByCategory.general.amount) }}</span>
+                                <span class="amount-text font-semibold text-gray-900">{{ money(expensesByCategory.general.amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-red-500">{{ money(expensesByCategory.general.vat_amount) }}</span>
+                                <span class="amount-text font-semibold text-red-500">{{ money(expensesByCategory.general.vat_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="font-semibold text-amber-500">{{ money(expensesByCategory.general.tax_amount) }}</span>
+                                <span class="amount-text font-semibold text-amber-500">{{ money(expensesByCategory.general.tax_amount) }}</span>
                             </div>
                             <div class="col-span-3 md:col-span-2 text-right">
-                                <span class="text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.general.total) }}</span>
+                                <span class="amount-text text-[16px] font-bold text-[#1d4ed8]">{{ money(expensesByCategory.general.total) }}</span>
                             </div>
                         </div>
                     </li>
@@ -174,29 +170,29 @@
                             <span class="text-[11px] uppercase tracking-wider font-bold text-gray-500">Total Operating Expenses:</span>
                         </div>
                         <div class="col-span-3 md:col-span-2 text-right">
-                            <span class="text-[16px] font-bold text-gray-900">{{ money(totalOperatingExpenses) }}</span>
+                            <span class="amount-text text-[16px] font-bold text-gray-900">{{ money(totalOperatingExpenses) }}</span>
                         </div>
                         <div class="col-span-3 md:col-span-2 text-right">
-                            <span class="text-[16px] font-bold text-red-600">{{ money(totalOperatingExpensesVat) }}</span>
+                            <span class="amount-text text-[16px] font-bold text-red-600">{{ money(totalOperatingExpensesVat) }}</span>
                         </div>
                         <div class="col-span-3 md:col-span-2 text-right">
-                            <span class="text-[16px] font-bold text-amber-600">{{ money(totalOperatingExpensesTax) }}</span>
+                            <span class="amount-text text-[16px] font-bold text-amber-600">{{ money(totalOperatingExpensesTax) }}</span>
                         </div>
                         <div class="col-span-3 md:col-span-2 text-right">
-                            <span class="text-[20px] font-bold text-[#1d4ed8]">{{ money(totalOperatingExpensesWithVatTax) }}</span>
+                            <span class="amount-text text-[20px] font-bold text-[#1d4ed8]">{{ money(totalOperatingExpensesWithVatTax) }}</span>
                         </div>
                     </div>
                 </div>
             </div>
 
             <!-- Final Operating Profit Display -->
-            <div class="bg-[#1d4ed8] rounded-[24px] shadow-[0_8px_24px_rgba(30,91,67,0.3)] p-10 relative overflow-hidden">
+            <div class="bg-blue-50 border border-blue-100 rounded-[24px] shadow-[0_8px_24px_rgba(37,99,235,0.08)] p-10 relative overflow-hidden">
                 <div class="absolute right-0 top-0 w-64 h-64 bg-white/5 rounded-bl-[128px] z-0"></div>
                 <div class="absolute left-0 bottom-0 w-32 h-32 bg-white/5 rounded-tr-[64px] z-0"></div>
-                <div class="text-center text-white relative z-10">
+                <div class="text-center text-gray-900 relative z-10">
                     <div class="text-[14px] font-bold uppercase tracking-widest mb-4 opacity-90">Net Operating Profit</div>
-                    <div class="text-[64px] font-black tracking-tight mb-4 leading-none">{{ money(operatingProfit) }}</div>
-                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white/10 backdrop-blur-sm text-sm font-medium">
+                    <div class="amount-text text-[64px] font-black tracking-tight mb-4 leading-none">{{ money(operatingProfit) }}</div>
+                    <div class="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-white border border-blue-100 text-sm font-medium">
                         <i :class="['fa-solid', operatingProfit >= 0 ? 'fa-arrow-trend-up text-blue-300' : 'fa-arrow-trend-down text-red-300']"></i>
                         {{ operatingProfit >= 0 ? 'Positive operating performance' : 'Operating loss - review expenses' }}
                     </div>
@@ -208,10 +204,12 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     period: Object,
     periods: Array,
+    dateRange: Object,
     grossProfit: Number,
     totalOperatingExpenses: Number,
     totalOperatingExpensesVat: Number,
@@ -227,7 +225,7 @@ const operatingMargin = computed(() => {
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 </script>

@@ -32,6 +32,7 @@ class Invoice extends Model
         'vat_rate',
         'vat_amount',
         'total_amount',
+        'credited_amount',
         'paid_amount',
         'due_amount',
         'payment_status',
@@ -49,6 +50,7 @@ class Invoice extends Model
         'vat_rate' => 'decimal:2',
         'vat_amount' => 'decimal:2',
         'total_amount' => 'decimal:2',
+        'credited_amount' => 'decimal:2',
         'paid_amount' => 'decimal:2',
         'due_amount' => 'decimal:2',
     ];
@@ -56,6 +58,17 @@ class Invoice extends Model
     public function items(): HasMany
     {
         return $this->hasMany(InvoiceItem::class)->orderBy('sl');
+    }
+
+    public function creditNotes(): HasMany
+    {
+        return $this->hasMany(CreditNote::class)->latest('credit_date');
+    }
+
+    /** What the customer still owes after any credit given back. */
+    public function getNetReceivableAttribute(): float
+    {
+        return round(max(0, (float) $this->total_amount - (float) $this->credited_amount), 2);
     }
 
     public function client(): BelongsTo

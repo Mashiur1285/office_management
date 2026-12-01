@@ -6,6 +6,7 @@ use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
 use Illuminate\Notifications\Messages\MailMessage;
 use Illuminate\Notifications\Notification;
+use Illuminate\Support\Facades\Storage;
 
 class FlightDateChangedNotification extends Notification implements ShouldQueue
 {
@@ -28,7 +29,10 @@ class FlightDateChangedNotification extends Notification implements ShouldQueue
         private readonly ?string $arrivalTime    = null,
         private readonly ?array  $transits       = null,
         private readonly ?string $reservationPnr = null,
-        private readonly array   $passengers     = [],
+        private readonly array   $passengers      = [],
+        private readonly ?string $attachmentPath  = null,
+        private readonly ?array  $attachmentPaths = null,
+        private readonly array   $itinerary       = [],
     ) {}
 
     public function via($notifiable): array
@@ -38,7 +42,7 @@ class FlightDateChangedNotification extends Notification implements ShouldQueue
 
     public function toMail($notifiable): MailMessage
     {
-        return (new MailMessage)
+        $mail = (new MailMessage)
             ->subject("Flight Date Changed – {$this->flightNumber} | {$this->airlineName}")
             ->view('emails.notifications.flight_date_changed', [
                 'passengerName'  => $this->passengerName,
@@ -56,8 +60,26 @@ class FlightDateChangedNotification extends Notification implements ShouldQueue
                 'arrivalDate'    => $this->arrivalDate,
                 'arrivalTime'    => $this->arrivalTime,
                 'transits'       => $this->transits,
+                'itinerary'      => $this->itinerary,
                 'reservationPnr' => $this->reservationPnr,
                 'passengers'     => $this->passengers,
             ]);
+
+        $attachmentPaths = array_values(array_filter(array_unique([
+            ...(isset($this->attachmentPaths) ? ($this->attachmentPaths ?? []) : []),
+            isset($this->attachmentPath) ? $this->attachmentPath : null,
+        ])));
+
+        foreach ($attachmentPaths as $attachmentPath) {
+            if (! Storage::disk('public')->exists($attachmentPath)) {
+                continue;
+            }
+
+            $mail->attach(Storage::disk('public')->path($attachmentPath), [
+                'as' => basename($attachmentPath),
+            ]);
+        }
+
+        return $mail;
     }
 }

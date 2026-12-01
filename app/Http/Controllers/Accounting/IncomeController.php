@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Services\AccountingPeriodGuard;
 use App\Models\Client;
 use App\Models\IncomeEntry;
 use Illuminate\Http\Request;
@@ -12,28 +11,15 @@ use App\Exports\IncomeReportExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class IncomeController extends Controller
+class IncomeController extends AccountingController
 {
-    public function showCategory($category)
+    public function showCategory(Request $request, $category)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
         // Get income entries for this category and period
-        $entries = IncomeEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(IncomeEntry::query(), $selection)
             ->where('category', $category)
             ->with('client:id,name,passport_number')
             ->orderBy('created_at', 'desc')
@@ -52,8 +38,7 @@ class IncomeController extends Controller
                 'total' => $items->sum('amount') + $items->sum('vat_amount'),
             ]);
 
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $periods = $selection['periods'];
 
         // Get all clients for selection dropdown
         $clients = Client::select('id', 'name', 'passport_number')
@@ -77,18 +62,9 @@ class IncomeController extends Controller
         return Inertia::render('Accounting/Income/Index', [
             'category' => $category,
             'categoryName' => $categoryNames[$category] ?? $category,
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'entries' => $entries->map(fn($e) => [
                 'id' => $e->id,
                 'client_id' => $e->client_id,
@@ -135,6 +111,8 @@ class IncomeController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) ($validated['accounting_period_id'] ?? 0));
+
         $validated['vat_rate'] = $validated['vat_rate'] ?? 0;
 
         IncomeEntry::create($validated);
@@ -153,6 +131,8 @@ class IncomeController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) $incomeEntry->accounting_period_id);
+
         $validated['vat_rate'] = $validated['vat_rate'] ?? 0;
 
         $incomeEntry->update($validated);
@@ -162,6 +142,8 @@ class IncomeController extends Controller
 
     public function destroy(IncomeEntry $incomeEntry)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $incomeEntry->accounting_period_id);
+
         $incomeEntry->delete();
 
         return redirect()->back()->with('success', 'Income entry deleted successfully.');
@@ -169,12 +151,10 @@ class IncomeController extends Controller
 
     public function export(Request $request, $category, $type = 'excel')
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
-        $entries = IncomeEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(IncomeEntry::query(), $selection)
             ->where('category', $category)
             ->with('client:id,name,passport_number')
             ->orderBy('created_at', 'desc')

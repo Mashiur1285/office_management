@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Operating Expenses - {{ period.name }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="`/accounting/operating-expenses/${category}/report`" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.operating-expenses.report', { category: category, start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
-                        <a :href="`/accounting/operating-expenses/${category}/report?type=pdf`" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <a :href="route('accounting.operating-expenses.report', { category: category, type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-pdf text-red-600"></i>
                             PDF
                         </a>
@@ -31,19 +27,19 @@
             <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6 mb-6">
                 <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(30,91,67,0.1)] border-2 border-gray-100 p-6 flex flex-col justify-center">
                     <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Amount</p>
-                    <p class="text-[32px] font-bold text-[#1d4ed8] leading-none">{{ money(totalAmount) }}</p>
+                    <p class="amount-text text-[32px] font-bold text-[#1d4ed8] leading-none">{{ money(totalAmount) }}</p>
                 </div>
                 <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6 flex flex-col justify-center">
                     <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total VAT</p>
-                    <p class="text-[28px] font-bold text-red-600 leading-none">{{ money(totalVat) }}</p>
+                    <p class="amount-text text-[28px] font-bold text-red-600 leading-none">{{ money(totalVat) }}</p>
                 </div>
                 <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6 flex flex-col justify-center">
                     <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Tax</p>
-                    <p class="text-[28px] font-bold text-orange-600 leading-none">{{ money(totalTax) }}</p>
+                    <p class="amount-text text-[28px] font-bold text-orange-600 leading-none">{{ money(totalTax) }}</p>
                 </div>
-                <div class="bg-[#1d4ed8] rounded-[24px] shadow-[0_4px_12px_rgba(30,91,67,0.2)] p-6 flex flex-col justify-center transform scale-105">
-                    <p class="text-[12px] uppercase tracking-wider font-bold text-blue-100/90 mb-2">Total with VAT &amp; Tax</p>
-                    <p class="text-[34px] font-bold text-white leading-none">{{ money(totalWithVatTax) }}</p>
+                <div class="bg-blue-50 border border-blue-100 rounded-[24px] shadow-[0_4px_12px_rgba(37,99,235,0.08)] p-6 flex flex-col justify-center transform scale-105">
+                    <p class="text-[12px] uppercase tracking-wider font-bold text-blue-700 mb-2">Total with VAT &amp; Tax</p>
+                    <p class="amount-text text-[34px] font-bold leading-none">{{ money(totalWithVatTax) }}</p>
                 </div>
             </div>
 
@@ -74,16 +70,16 @@
                                 <span class="text-[10px] text-gray-400 font-bold uppercase tracking-wider bg-gray-100 px-2 py-0.5 rounded-full ml-2">VAT: {{ subcategory.vat_rate }}%</span>
                             </button>
                             <div class="col-span-2 text-right">
-                                <span class="font-bold text-[#1d4ed8]">{{ money(getBreakdown(subcategory.name).amount) }}</span>
+                                <span class="amount-text font-bold text-[#1d4ed8]">{{ money(getBreakdown(subcategory.name).amount) }}</span>
                             </div>
                             <div class="col-span-2 text-right">
-                                <span class="font-bold text-red-500">{{ money(getBreakdown(subcategory.name).vat_amount) }}</span>
+                                <span class="amount-text font-bold text-red-500">{{ money(getBreakdown(subcategory.name).vat_amount) }}</span>
                             </div>
                             <div class="col-span-2 text-right">
-                                <span class="font-bold text-orange-500">{{ money(getBreakdown(subcategory.name).tax_amount) }}</span>
+                                <span class="amount-text font-bold text-orange-500">{{ money(getBreakdown(subcategory.name).tax_amount) }}</span>
                             </div>
                             <div class="col-span-2 text-right flex items-center justify-end gap-3">
-                                <span class="font-bold text-gray-900">{{ money(getBreakdown(subcategory.name).total) }}</span>
+                                <span class="amount-text font-bold text-gray-900">{{ money(getBreakdown(subcategory.name).total) }}</span>
                                 <button @click="quickAdd(subcategory.name)" class="w-7 h-7 rounded-full flex items-center justify-center text-[#1d4ed8] bg-[#1d4ed8]/5 hover:bg-[#1d4ed8]/10 opacity-0 group-hover:opacity-100 transition-all focus:opacity-100" title="Quick Add">
                                     <i class="fa-solid fa-plus text-xs"></i>
                                 </button>
@@ -99,16 +95,16 @@
                             <span class="text-[11px] uppercase tracking-wider font-bold text-gray-500">Total {{ categoryName }}:</span>
                         </div>
                         <div class="col-span-2 text-right">
-                            <span class="text-[18px] font-bold text-[#1d4ed8]">{{ money(totalAmount) }}</span>
+                            <span class="amount-text text-[18px] font-bold text-[#1d4ed8]">{{ money(totalAmount) }}</span>
                         </div>
                         <div class="col-span-2 text-right">
-                            <span class="text-[18px] font-bold text-red-600">{{ money(totalVat) }}</span>
+                            <span class="amount-text text-[18px] font-bold text-red-600">{{ money(totalVat) }}</span>
                         </div>
                         <div class="col-span-2 text-right">
-                            <span class="text-[18px] font-bold text-orange-600">{{ money(totalTax) }}</span>
+                            <span class="amount-text text-[18px] font-bold text-orange-600">{{ money(totalTax) }}</span>
                         </div>
                         <div class="col-span-2 text-right pr-[40px]">
-                            <span class="text-[20px] font-bold text-[#1d4ed8]">{{ money(totalWithVatTax) }}</span>
+                            <span class="amount-text text-[20px] font-bold text-[#1d4ed8]">{{ money(totalWithVatTax) }}</span>
                         </div>
                     </div>
                 </div>
@@ -162,9 +158,9 @@
                                     <template v-if="entry.staff">
                                         <div class="font-medium text-gray-900">{{ entry.staff.name }}</div>
                                         <div class="text-[11px] text-gray-500 mt-0.5" v-if="entry.salary_amount">
-                                            Sal: {{ money(entry.salary_amount) }} /
-                                            Pd: <span class="text-[#1d4ed8]">{{ money(entry.paid_amount) }}</span> /
-                                            Due: <span class="text-red-500">{{ money(entry.due_amount) }}</span>
+                                            Sal: <span class="amount-text">{{ money(entry.salary_amount) }}</span> /
+                                            Pd: <span class="amount-text text-[#1d4ed8]">{{ money(entry.paid_amount) }}</span> /
+                                            Due: <span class="amount-text text-red-500">{{ money(entry.due_amount) }}</span>
                                         </div>
                                     </template>
                                     <template v-else-if="entry.client">
@@ -175,7 +171,7 @@
                                 </td>
                                 <td class="px-6 py-4 text-gray-600 max-w-[200px] truncate" :title="entry.description">{{ entry.description || "—" }}</td>
                                 <td class="px-6 py-4 text-right font-medium text-[#1d4ed8]">
-                                    {{ money(entry.amount) }}
+                                    <span class="amount-text">{{ money(entry.amount) }}</span>
                                 </td>
                                 <td class="px-6 py-4 text-right text-gray-500">
                                     {{ entry.vat_rate > 0 ? `${entry.vat_rate}%` : '—' }}
@@ -190,7 +186,7 @@
                                     {{ entry.tax_amount > 0 ? money(entry.tax_amount) : '—' }}
                                 </td>
                                 <td class="px-6 py-4 text-right font-bold text-gray-900">
-                                    {{ money(entry.amount + entry.vat_amount + entry.tax_amount) }}
+                                    <span class="amount-text">{{ money(entry.amount + entry.vat_amount + entry.tax_amount) }}</span>
                                 </td>
                                 <td class="px-6 py-4 text-gray-500">{{ entry.created_at }}</td>
                                 <td class="px-6 py-4 text-right border-l border-transparent group-hover:border-gray-100">
@@ -223,7 +219,7 @@
                 <div class="overflow-y-auto flex-1 p-6">
                     <form @submit.prevent="submitForm" class="space-y-5">
                         <div v-if="!isEmployeeCategory">
-                            <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Client *</label>
+                            <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Client <span class="text-gray-400 font-medium normal-case">(optional)</span></label>
                             <div class="relative" ref="clientDropdownRef">
                                 <input
                                     v-model="clientSearch"
@@ -292,7 +288,7 @@
 
                         <div v-if="isSalarySubcategory" class="grid grid-cols-2 gap-5">
                             <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Salary (৳) *</label>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Salary () *</label>
                                 <input
                                     v-model.number="form.salary_amount"
                                     type="number"
@@ -303,7 +299,7 @@
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Bonus (৳)</label>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Bonus ()</label>
                                 <input
                                     v-model.number="form.bonus_amount"
                                     type="number"
@@ -314,7 +310,7 @@
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Paid (৳) *</label>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Paid () *</label>
                                 <input
                                     v-model.number="form.paid_amount"
                                     type="number"
@@ -325,7 +321,7 @@
                                 />
                             </div>
                             <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Due (৳)</label>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Due ()</label>
                                 <input
                                     :value="money(form.due_amount || 0)"
                                     readonly
@@ -349,17 +345,17 @@
                         <div v-if="isSalarySubcategory" class="bg-amber-50 rounded-[16px] p-4 border border-amber-100">
                             <div class="flex justify-between items-center pb-2 border-b border-amber-100/50">
                                 <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Calculated Tax Amount:</span>
-                                <span class="text-sm font-bold text-amber-700">{{ money(calculatedTax) }}</span>
+                                <span class="amount-text text-sm font-bold text-amber-700">{{ money(calculatedTax) }}</span>
                             </div>
                             <div class="flex justify-between items-center mt-3">
                                 <span class="text-[11px] font-bold text-gray-900 uppercase tracking-wider">Total with Tax:</span>
-                                <span class="text-lg font-bold text-[#1d4ed8]">{{ money(totalWithVatTaxPreview) }}</span>
+                                <span class="amount-text text-lg font-bold text-[#1d4ed8]">{{ money(totalWithVatTaxPreview) }}</span>
                             </div>
                         </div>
 
                         <div v-else class="grid grid-cols-2 gap-5">
                             <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Amount (৳) *</label>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Amount () *</label>
                                 <input
                                     v-model.number="form.amount"
                                     type="number"
@@ -376,8 +372,11 @@
                                 <input
                                     v-model.number="form.vat_rate"
                                     type="number"
-                                    readonly
-                                    class="w-full px-4 py-2.5 border border-gray-200 rounded-lg bg-gray-50 cursor-not-allowed text-gray-500 font-bold"
+                                    min="0"
+                                    max="100"
+                                    step="0.01"
+                                    class="w-full px-4 py-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-[#1d4ed8] focus:border-transparent text-sm transition-shadow"
+                                    placeholder="0"
                                 />
                             </div>
                             <div>
@@ -397,15 +396,15 @@
                         <div v-if="!isEmployeeCategory && (form.vat_rate > 0 || form.tax_rate > 0)" class="bg-gray-50/50 rounded-[16px] p-4 border border-gray-100 mt-4">
                             <div class="flex justify-between items-center pb-2 border-b border-gray-100">
                                 <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Calculated VAT Amount:</span>
-                                <span class="text-sm font-bold text-red-600">{{ money(calculatedVat) }}</span>
+                                <span class="amount-text text-sm font-bold text-red-600">{{ money(calculatedVat) }}</span>
                             </div>
                             <div class="flex justify-between items-center py-2 border-b border-gray-100">
                                 <span class="text-[11px] font-bold text-gray-500 uppercase tracking-wider">Calculated Tax Amount:</span>
-                                <span class="text-sm font-bold text-orange-600">{{ money(calculatedTax) }}</span>
+                                <span class="amount-text text-sm font-bold text-orange-600">{{ money(calculatedTax) }}</span>
                             </div>
                             <div class="flex justify-between items-center mt-3">
                                 <span class="text-[11px] font-bold text-gray-900 uppercase tracking-wider">Total with VAT &amp; Tax:</span>
-                                <span class="text-lg font-bold text-[#1d4ed8]">{{ money(totalWithVatTaxPreview) }}</span>
+                                <span class="amount-text text-lg font-bold text-[#1d4ed8]">{{ money(totalWithVatTaxPreview) }}</span>
                             </div>
                         </div>
 
@@ -446,12 +445,14 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Head, router, Link } from '@inertiajs/vue3';
 import IconButton from '@/Components/Buttons/IconButton.vue';
 import SubcategorySelector from '@/Components/SubcategorySelector.vue';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     category: String,
     categoryName: String,
     period: Object,
     periods: Array,
+    dateRange: Object,
     entries: Array,
     totalAmount: Number,
     totalVat: Number,
@@ -557,8 +558,8 @@ watch(
 );
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const getBreakdown = (subcategory) => {
@@ -602,18 +603,25 @@ const selectClient = (client) => {
     showClientDropdown.value = false;
 };
 
+// The server can refuse an entry for reasons this form has no field for — a
+// closed accounting period, for one — so show whatever it said rather than
+// leaving the dialog open with no explanation.
+const showErrors = (errors) => {
+    const messages = Object.values(errors).flat().filter(Boolean);
+
+    if (messages.length) {
+        alert(messages.join('\n'));
+    }
+};
+
 const submitForm = () => {
     if (isEmployeeCategory.value) {
         if (!form.value.staff_id) {
             alert('Please select a staff member');
             return;
         }
-    } else {
-        if (!form.value.client_id) {
-            alert('Please select a client');
-            return;
-        }
     }
+    // Client is optional for administrative / selling & marketing / general expenses.
 
     const data = {
         ...form.value,
@@ -624,10 +632,12 @@ const submitForm = () => {
     if (editingEntry.value) {
         router.put(`/accounting/operating-expenses/${editingEntry.value.id}`, data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     } else {
         router.post('/accounting/operating-expenses', data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     }
 };

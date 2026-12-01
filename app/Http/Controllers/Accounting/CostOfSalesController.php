@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Services\AccountingPeriodGuard;
 use App\Models\Client;
 use App\Models\CostOfSale;
 use Illuminate\Http\Request;
@@ -12,28 +11,15 @@ use App\Exports\CostOfSalesExport;
 use Maatwebsite\Excel\Facades\Excel;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class CostOfSalesController extends Controller
+class CostOfSalesController extends AccountingController
 {
-    public function showCategory($category)
+    public function showCategory(Request $request, $category)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
         // Get cost of sales entries for this category and period
-        $entries = CostOfSale::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(CostOfSale::query(), $selection)
             ->where('category', $category)
             ->with('client:id,name,passport_number')
             ->orderBy('created_at', 'desc')
@@ -46,8 +32,7 @@ class CostOfSalesController extends Controller
         $costBreakdown = $entries->groupBy('subcategory')
             ->map(fn($items) => $items->sum('amount'));
 
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $periods = $selection['periods'];
 
         // Get all clients for selection dropdown
         $clients = Client::select('id', 'name', 'passport_number')
@@ -65,23 +50,15 @@ class CostOfSalesController extends Controller
             'travel_tourism' => 'Travel & Tourism',
             'manpower_exporting' => 'Manpower Exporting',
             'student_package' => 'Student Package',
+            'other_income' => 'Other Income',
         ];
 
         return Inertia::render('Accounting/CostOfSales/Index', [
             'category' => $category,
             'categoryName' => $categoryNames[$category] ?? $category,
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'entries' => $entries->map(fn($e) => [
                 'id' => $e->id,
                 'client_id' => $e->client_id,
@@ -116,12 +93,14 @@ class CostOfSalesController extends Controller
         $validated = $request->validate([
             'accounting_period_id' => 'required|exists:accounting_periods,id',
             'client_id' => 'required|exists:clients,id',
-            'category' => 'required|in:travel_tourism,manpower_exporting,student_package',
+            'category' => 'required|in:travel_tourism,manpower_exporting,student_package,other_income',
             'subcategory' => 'required|string|max:255',
             'description' => 'nullable|string',
             'amount' => 'required|numeric|min:0',
             'notes' => 'nullable|string',
         ]);
+
+        app(AccountingPeriodGuard::class)->assertOpen((int) ($validated['accounting_period_id'] ?? 0));
 
         CostOfSale::create($validated);
 
@@ -138,6 +117,8 @@ class CostOfSalesController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) $costOfSale->accounting_period_id);
+
         $costOfSale->update($validated);
 
         return redirect()->back()->with('success', 'Cost of sales entry updated successfully.');
@@ -145,6 +126,8 @@ class CostOfSalesController extends Controller
 
     public function destroy(CostOfSale $costOfSale)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $costOfSale->accounting_period_id);
+
         $costOfSale->delete();
 
         return redirect()->back()->with('success', 'Cost of sales entry deleted successfully.');
@@ -152,12 +135,10 @@ class CostOfSalesController extends Controller
 
     public function export(Request $request, $category, $type = 'excel')
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
-        $entries = CostOfSale::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(CostOfSale::query(), $selection)
             ->where('category', $category)
             ->with('client:id,name,passport_number')
             ->orderBy('created_at', 'desc')
@@ -176,6 +157,7 @@ class CostOfSalesController extends Controller
                 'travel_tourism' => 'Travel & Tourism',
                 'manpower_exporting' => 'Manpower Exporting',
                 'student_package' => 'Student Package',
+                'other_income' => 'Other Income',
             ];
             $categoryName = $categoryNames[$category] ?? $category;
 

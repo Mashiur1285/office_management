@@ -42,7 +42,7 @@
                         </div>
                         <p class="text-sm font-bold text-gray-900">{{ current.holder_name }}</p>
                         <div v-if="current.holder_details" class="mt-2 space-y-1 text-xs text-gray-600">
-                            <p v-if="current.holder_details.email">📧 {{ current.holder_details.email }}</p>
+                            <p v-if="current.holder_details.email">📧 <span class="email-value">{{ current.holder_details.email }}</span></p>
                             <p v-if="current.holder_details.mobile">📱 {{ current.holder_details.mobile }}</p>
                             <p v-if="current.holder_details.phone">📞 {{ current.holder_details.phone }}</p>
                             <p v-if="current.holder_details.country">🌍 {{ current.holder_details.country }}</p>

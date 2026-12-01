@@ -188,7 +188,7 @@
                                 <th class="px-3 py-2">Discount</th>
                                 <th class="px-3 py-2">VAT %</th>
                                 <th class="px-3 py-2 text-right">VAT Amt</th>
-                                <th class="px-3 py-2 text-right">Line Total</th>
+                                <th class="px-3 py-2 text-right">Total Amount With VAT</th>
                                 <th class="px-3 py-2"></th>
                             </tr>
                         </thead>
@@ -240,7 +240,7 @@
                                             class="w-24 rounded-xl border border-gray-200 px-2 py-2 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
                                         >
                                             <option value="percent">%</option>
-                                            <option value="amount">৳</option>
+                                            <option value="amount"></option>
                                         </select>
                                         <input
                                             v-model="item.discount_value"
@@ -252,7 +252,7 @@
                                         />
                                     </div>
                                     <div class="mt-1 text-xs text-gray-500">
-                                        {{ money(itemCalculations[index].discountAmount) }}
+                                        <span class="amount-text">{{ money(itemCalculations[index].discountAmount) }}</span>
                                     </div>
                                 </td>
                                 <td class="px-3 py-2">
@@ -266,10 +266,10 @@
                                     />
                                 </td>
                                 <td class="px-3 py-2 text-right text-gray-700">
-                                    {{ money(itemCalculations[index].vatAmount) }}
+                                    <span class="amount-text">{{ money(itemCalculations[index].vatAmount) }}</span>
                                 </td>
                                 <td class="px-3 py-2 text-right font-semibold text-gray-900">
-                                    {{ money(itemCalculations[index].lineTotal) }}
+                                    <span class="amount-text">{{ money(itemCalculations[index].lineTotal) }}</span>
                                 </td>
                                 <td class="px-3 py-2 text-right">
                                     <button
@@ -729,8 +729,8 @@ onMounted(() => {
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 };
 
 const FormGroup = defineComponent({

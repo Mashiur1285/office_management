@@ -24,7 +24,7 @@ class PermissionSeeder extends Seeder
             'office-staff' => ['*', 'view', 'add', 'update'],
             'expense' => ['*', 'view', 'add', 'update', 'delete'],
             'accounting' => ['*', 'view', 'add', 'update', 'delete'],
-            'reports' => ['*', 'view', 'refund-report'],
+            'reports' => ['*', 'view', 'refund-report', 'payment-ledger'],
             'document' => ['*', 'view', 'add', 'update'],
             'job-sector' => ['*', 'add'],
             'role' => ['*', 'view', 'add', 'update', 'delete'],
@@ -50,6 +50,7 @@ class PermissionSeeder extends Seeder
         $adminRole = Role::where('name', 'admin')->first();
         if ($adminRole) {
             $adminRole->givePermissionTo('reports.refund-report');
+            $adminRole->givePermissionTo('reports.payment-ledger');
         }
     }
 }

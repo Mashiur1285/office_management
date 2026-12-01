@@ -95,6 +95,7 @@ import axios from 'axios';
 const props = defineProps({
     modelValue: { type: String, default: '' },
     placeholder: { type: String, default: 'Search airport...' },
+    valueFormat: { type: String, default: 'code_name' },
 });
 const emit = defineEmits(['update:modelValue']);
 
@@ -110,7 +111,7 @@ const saving     = ref(false);
 const modalForm  = ref({ code: '', name: '', country: '' });
 const modalError = ref({});
 
-const displayValue = computed(() => query.value !== null ? query.value : props.modelValue);
+const displayValue = computed(() => query.value || props.modelValue || '');
 
 const filtered = computed(() => {
     const q = query.value.toLowerCase();
@@ -144,7 +145,9 @@ function close() {
 }
 
 function selectAirport(airport) {
-    const val = `${airport.code} - ${airport.name}`;
+    const val = props.valueFormat === 'name'
+        ? airport.name
+        : `${airport.code} - ${airport.name}`;
     query.value = val;
     emit('update:modelValue', val);
     isOpen.value = false;

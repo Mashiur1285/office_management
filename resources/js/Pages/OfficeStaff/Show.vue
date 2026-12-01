@@ -34,7 +34,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Salary</p>
-                    <p class="text-xl font-bold text-gray-900">{{ money(summary.salary_total) }}</p>
+                    <p class="amount-text text-xl font-bold text-gray-900">{{ money(summary.salary_total) }}</p>
                 </div>
             </div>
             <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-5 flex items-center gap-4">
@@ -43,7 +43,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Bonus</p>
-                    <p class="text-xl font-bold text-gray-900">{{ money(summary.bonus_total) }}</p>
+                    <p class="amount-text text-xl font-bold text-gray-900">{{ money(summary.bonus_total) }}</p>
                 </div>
             </div>
             <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-5 flex items-center gap-4">
@@ -52,7 +52,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Paid</p>
-                    <p class="text-xl font-bold text-gray-900">{{ money(summary.paid_total) }}</p>
+                    <p class="amount-text text-xl font-bold text-gray-900">{{ money(summary.paid_total) }}</p>
                 </div>
             </div>
             <div class="bg-white rounded-[24px] border border-gray-100 shadow-[0_2px_12px_rgba(0,0,0,0.02)] p-5 flex items-center gap-4">
@@ -61,7 +61,7 @@
                 </div>
                 <div>
                     <p class="text-xs font-bold uppercase tracking-wider text-gray-400">Due</p>
-                    <p class="text-xl font-bold text-rose-600">{{ money(summary.due_total) }}</p>
+                    <p class="amount-text text-xl font-bold text-rose-600">{{ money(summary.due_total) }}</p>
                 </div>
             </div>
         </div>
@@ -88,10 +88,10 @@
                             <td class="px-6 py-3 text-gray-600">{{ entry.created_at }}</td>
                             <td class="px-6 py-3 font-medium text-gray-900">{{ entry.subcategory }}</td>
                             <td class="px-6 py-3 text-gray-600">{{ entry.description || '—' }}</td>
-                            <td class="px-6 py-3 text-right text-gray-900">{{ money(entry.salary_amount) }}</td>
-                            <td class="px-6 py-3 text-right text-gray-900">{{ money(entry.bonus_amount) }}</td>
-                            <td class="px-6 py-3 text-right text-gray-900">{{ money(entry.paid_amount) }}</td>
-                            <td class="px-6 py-3 text-right text-rose-700 font-semibold">{{ money(entry.due_amount) }}</td>
+                            <td class="amount-text px-6 py-3 text-right text-gray-900">{{ money(entry.salary_amount) }}</td>
+                            <td class="amount-text px-6 py-3 text-right text-gray-900">{{ money(entry.bonus_amount) }}</td>
+                            <td class="amount-text px-6 py-3 text-right text-gray-900">{{ money(entry.paid_amount) }}</td>
+                            <td class="amount-text px-6 py-3 text-right text-rose-700 font-semibold">{{ money(entry.due_amount) }}</td>
                         </tr>
                         <tr v-if="entries.length === 0">
                             <td colspan="7" class="px-6 py-16 text-center">
@@ -133,8 +133,8 @@ const applyMonth = () => {
 };
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', {
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', {
         minimumFractionDigits: 2,
         maximumFractionDigits: 2,
     }).format(Number(value || 0));

@@ -88,7 +88,7 @@
                         </div>
                         <div>
                             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider">Per Client Fee</p>
-                            <p class="text-lg font-bold text-gray-900 truncate">{{ money(company.per_client_fee) }}</p>
+                            <p class="amount-text text-lg font-bold text-gray-900 truncate">{{ money(company.per_client_fee) }}</p>
                         </div>
                     </div>
                 </div>
@@ -189,6 +189,6 @@ const clients = props.clients || [];
 
 const money = (value) => {
     if (value === null || value === undefined || value === "") return "—";
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
 };
 </script>

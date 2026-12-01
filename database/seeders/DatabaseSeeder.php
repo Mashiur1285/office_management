@@ -22,6 +22,7 @@ class DatabaseSeeder extends Seeder
             SettingsSeeder::class,
             SubcategorySeeder::class,
             AirportSeeder::class,
+            AirlineSeeder::class,
         ]);
     }
 }

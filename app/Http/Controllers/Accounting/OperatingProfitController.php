@@ -2,82 +2,61 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Models\CostOfSale;
+use App\Models\IncomeEntry;
+use App\Models\OperatingExpense;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class OperatingProfitController extends Controller
+class OperatingProfitController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        $period->load(['incomeEntries', 'costOfSales', 'operatingExpenses']);
-
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request);
+        $periods = $selection['periods'];
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
 
         // Calculate totals
-        $grossProfit = $period->gross_profit;
-        $totalOperatingExpenses = $period->total_operating_expenses;
-        $totalOperatingExpensesVat = $period->total_operating_expenses_vat;
-        $totalOperatingExpensesTax = $period->total_operating_expenses_tax;
+        $totalIncome = $incomeEntries->sum('amount');
+        $totalCostOfSales = $costOfSales->sum('amount');
+        $grossProfit = $totalIncome - $totalCostOfSales;
+        $totalOperatingExpenses = $operatingExpenses->sum('amount');
+        $totalOperatingExpensesVat = $operatingExpenses->sum('vat_amount');
+        $totalOperatingExpensesTax = $operatingExpenses->sum('tax_amount');
         $totalOperatingExpensesWithVatTax = $totalOperatingExpenses + $totalOperatingExpensesVat + $totalOperatingExpensesTax;
-        $operatingProfit = $period->operating_profit;
+        $operatingProfit = $grossProfit - $totalOperatingExpensesWithVatTax;
 
         // Get operating expenses breakdown by category
         $expensesByCategory = [
             'employee_manpower' => [
-                'amount' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'employee_manpower')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'employee_manpower')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'employee_manpower')->sum('tax_amount'),
             ],
             'administrative' => [
-                'amount' => $period->operatingExpenses()->where('category', 'administrative')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'administrative')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'administrative')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'administrative')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'administrative')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'administrative')->sum('tax_amount'),
             ],
             'selling_marketing' => [
-                'amount' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'selling_marketing')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'selling_marketing')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'selling_marketing')->sum('tax_amount'),
             ],
             'general' => [
-                'amount' => $period->operatingExpenses()->where('category', 'general')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'general')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'general')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'general')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'general')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'general')->sum('tax_amount'),
             ],
         ];
 
         return Inertia::render('Accounting/OperatingProfit/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'grossProfit' => (float) $grossProfit,
             'totalOperatingExpenses' => (float) $totalOperatingExpenses,
             'totalOperatingExpensesVat' => (float) $totalOperatingExpensesVat,
@@ -115,41 +94,40 @@ class OperatingProfitController extends Controller
 
     public function report(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
 
-        $period->load(['incomeEntries', 'costOfSales', 'operatingExpenses']);
-
-        $grossProfit = $period->gross_profit;
-        $totalOperatingExpenses = $period->total_operating_expenses;
-        $totalOperatingExpensesVat = $period->total_operating_expenses_vat;
-        $totalOperatingExpensesTax = $period->total_operating_expenses_tax;
+        $grossProfit = $incomeEntries->sum('amount') - $costOfSales->sum('amount');
+        $totalOperatingExpenses = $operatingExpenses->sum('amount');
+        $totalOperatingExpensesVat = $operatingExpenses->sum('vat_amount');
+        $totalOperatingExpensesTax = $operatingExpenses->sum('tax_amount');
         $totalOperatingExpensesWithVatTax = $totalOperatingExpenses + $totalOperatingExpensesVat + $totalOperatingExpensesTax;
-        $operatingProfit = $period->operating_profit;
+        $operatingProfit = $grossProfit - $totalOperatingExpensesWithVatTax;
         $operatingMargin = $grossProfit > 0 ? (($operatingProfit / $grossProfit) * 100) : 0;
 
         $expensesByCategory = [
             'employee_manpower' => [
-                'amount' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'employee_manpower')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'employee_manpower')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'employee_manpower')->sum('tax_amount'),
             ],
             'administrative' => [
-                'amount' => $period->operatingExpenses()->where('category', 'administrative')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'administrative')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'administrative')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'administrative')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'administrative')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'administrative')->sum('tax_amount'),
             ],
             'selling_marketing' => [
-                'amount' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'selling_marketing')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'selling_marketing')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'selling_marketing')->sum('tax_amount'),
             ],
             'general' => [
-                'amount' => $period->operatingExpenses()->where('category', 'general')->sum('amount'),
-                'vat_amount' => $period->operatingExpenses()->where('category', 'general')->sum('vat_amount'),
-                'tax_amount' => $period->operatingExpenses()->where('category', 'general')->sum('tax_amount'),
+                'amount' => $operatingExpenses->where('category', 'general')->sum('amount'),
+                'vat_amount' => $operatingExpenses->where('category', 'general')->sum('vat_amount'),
+                'tax_amount' => $operatingExpenses->where('category', 'general')->sum('tax_amount'),
             ],
         ];
 

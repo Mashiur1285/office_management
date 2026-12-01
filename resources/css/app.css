@@ -6,6 +6,21 @@ body {
     font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
 }
 
+/* Keep page and section headings visually consistent across every module. */
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+    text-align: center !important;
+}
+
+/* Financial amounts use one formal, neutral color across every module. */
+.amount-text {
+    color: #111827 !important;
+}
+
 /* Light theme overrides for Flowbite inputs/selects/pagination */
 .fwb-input input,
 .fwb-input input:focus {

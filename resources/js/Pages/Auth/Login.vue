@@ -1,6 +1,25 @@
 <script setup>
-import { Head, Link, useForm } from '@inertiajs/vue3';
-import { ref } from 'vue';
+import { Head, Link, useForm, usePage } from '@inertiajs/vue3';
+import { computed, ref } from 'vue';
+
+const page = usePage();
+
+/**
+ * The agency's own name and logo, so a sign-in page belongs to whoever the
+ * software was set up for rather than to the first customer it was built for.
+ */
+const companyName = computed(() => page.props.settings?.app_name || 'Aurora Digital Labs');
+
+/** A trailing "BD Limited" or "Pvt Ltd" reads better under the name than beside it. */
+const nameParts = computed(() => {
+    const match = companyName.value.match(/^(.*?)\s+((?:BD\s+)?(?:Limited|Ltd\.?|Pvt\.?\s*Ltd\.?))$/i);
+
+    return match ? { name: match[1], subtitle: match[2] } : { name: companyName.value, subtitle: '' };
+});
+
+const appName = computed(() => nameParts.value.name);
+const appSubtitle = computed(() => nameParts.value.subtitle);
+const logoUrl = computed(() => page.props.settings?.logo_url || '/images/aurora.jpeg');
 
 defineProps({
     canResetPassword: { type: Boolean },
@@ -39,10 +58,10 @@ const submit = () => {
 
         <!-- ── LOGO top-left ── -->
         <div class="absolute top-5 left-7 z-20 flex items-center gap-3">
-            <img src="/images/zulia.jpeg" alt="Logo" class="w-14 h-14 object-contain rounded-2xl shadow-md" />
+            <img :src="logoUrl" alt="Logo" class="w-14 h-14 object-contain rounded-2xl shadow-md" />
             <div>
-                <p class="text-white font-bold text-base leading-tight drop-shadow">Zulia Tours & Travels</p>
-                <p class="text-white/70 text-[11px] uppercase tracking-widest">BD Limited</p>
+                <p class="text-white font-bold text-base leading-tight drop-shadow">{{ appName }}</p>
+                <p v-if="appSubtitle" class="text-white/70 text-[11px] uppercase tracking-widest">{{ appSubtitle }}</p>
             </div>
         </div>
 
@@ -185,7 +204,7 @@ const submit = () => {
                     </form>
 
                     <p class="mt-6 text-center text-gray-300 text-xs">
-                        © {{ new Date().getFullYear() }} Zulia Tours & Travels BD Limited
+                        © {{ new Date().getFullYear() }} {{ companyName }}
                     </p>
                 </div>
             </div>

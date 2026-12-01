@@ -15,7 +15,7 @@ class SettingsSeeder extends Seeder
         Setting::firstOrCreate(
             ['id' => 1],
             [
-                'app_name' => 'Zulia Tours & Traveles BD Limited',
+                'app_name' => 'Aurora Digital Labs',
                 'logo_path' => null,
             ]
         );

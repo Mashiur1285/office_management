@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Profitability Analysis - {{ period.name }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="route('accounting.gross-profit.report')" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.gross-profit.report', { start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
-                        <a :href="route('accounting.gross-profit.report', { type: 'pdf' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <a :href="route('accounting.gross-profit.report', { type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-pdf text-red-600"></i>
                             PDF
                         </a>
@@ -33,16 +29,16 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Income</p>
-                            <p class="text-[32px] font-bold text-[#1d4ed8] leading-none">{{ money(totalIncome) }}</p>
+                            <p class="amount-text text-[32px] font-bold text-[#1d4ed8] leading-none">{{ money(totalIncome) }}</p>
                         </div>
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Cost of Sales</p>
-                            <p class="text-[32px] font-bold text-red-600 leading-none">{{ money(totalCostOfSales) }}</p>
+                            <p class="amount-text text-[32px] font-bold text-red-600 leading-none">{{ money(totalCostOfSales) }}</p>
                         </div>
-                        <div class="bg-[#1d4ed8] rounded-[24px] shadow-[0_4px_12px_rgba(30,91,67,0.2)] p-6 flex flex-col justify-center transform scale-105">
-                            <p class="text-[12px] uppercase tracking-wider font-bold text-blue-100/90 mb-2">Gross Profit</p>
-                            <p class="text-[36px] font-bold text-white leading-none">
-                                {{ money(grossProfit) }}
+                        <div class="bg-blue-50 border border-blue-100 rounded-[24px] shadow-[0_4px_12px_rgba(37,99,235,0.08)] p-6 flex flex-col justify-center transform scale-105">
+                            <p class="text-[12px] uppercase tracking-wider font-bold text-blue-700 mb-2">Gross Profit</p>
+                            <p class="text-[36px] font-bold leading-none">
+                                <span class="amount-text">{{ money(grossProfit) }}</span>
                             </p>
                         </div>
                     </div>
@@ -53,14 +49,14 @@
                             <div class="absolute right-0 bottom-0 w-24 h-24 bg-blue-50 rounded-tl-[64px] z-0 opacity-50"></div>
                             <div class="relative z-10">
                                 <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Income (with VAT)</p>
-                                <p class="text-[24px] font-bold text-blue-600 leading-none">{{ money(totalIncome + totalVat) }}</p>
+                                <p class="amount-text text-[24px] font-bold text-blue-600 leading-none">{{ money(totalIncome + totalVat) }}</p>
                             </div>
                         </div>
                         <div class="bg-white rounded-[20px] p-6 shadow-sm border border-red-100 flex flex-col justify-center relative overflow-hidden">
                             <div class="absolute right-0 bottom-0 w-24 h-24 bg-red-50 rounded-tl-[64px] z-0 opacity-50"></div>
                             <div class="relative z-10">
                                 <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Costs</p>
-                                <p class="text-[24px] font-bold text-red-600 leading-none">{{ money(totalCostOfSales) }}</p>
+                                <p class="amount-text text-[24px] font-bold text-red-600 leading-none">{{ money(totalCostOfSales) }}</p>
                             </div>
                         </div>
                         <div class="bg-white rounded-[20px] p-6 shadow-sm border border-blue-100 flex flex-col justify-center relative overflow-hidden">
@@ -95,16 +91,16 @@
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Income</p>
-                                <p class="text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.travel_tourism) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.travel_tourism) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Costs</p>
-                                <p class="text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.travel_tourism) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.travel_tourism) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Profit</p>
                                 <p class="text-[18px] font-bold leading-none" :class="(incomeByCategory.travel_tourism - costsByCategory.travel_tourism) >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
-                                    {{ money(incomeByCategory.travel_tourism - costsByCategory.travel_tourism) }}
+                                    <span class="amount-text">{{ money(incomeByCategory.travel_tourism - costsByCategory.travel_tourism) }}</span>
                                 </p>
                             </div>
                             <div>
@@ -130,16 +126,16 @@
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Income</p>
-                                <p class="text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.manpower_exporting) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.manpower_exporting) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Costs</p>
-                                <p class="text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.manpower_exporting) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.manpower_exporting) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Profit</p>
                                 <p class="text-[18px] font-bold leading-none" :class="(incomeByCategory.manpower_exporting - costsByCategory.manpower_exporting) >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
-                                    {{ money(incomeByCategory.manpower_exporting - costsByCategory.manpower_exporting) }}
+                                    <span class="amount-text">{{ money(incomeByCategory.manpower_exporting - costsByCategory.manpower_exporting) }}</span>
                                 </p>
                             </div>
                             <div>
@@ -165,16 +161,16 @@
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Income</p>
-                                <p class="text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.student_package) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.student_package) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Costs</p>
-                                <p class="text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.student_package) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.student_package) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Profit</p>
                                 <p class="text-[18px] font-bold leading-none" :class="(incomeByCategory.student_package - costsByCategory.student_package) >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
-                                    {{ money(incomeByCategory.student_package - costsByCategory.student_package) }}
+                                    <span class="amount-text">{{ money(incomeByCategory.student_package - costsByCategory.student_package) }}</span>
                                 </p>
                             </div>
                             <div>
@@ -193,26 +189,28 @@
                                 </div>
                                 Other Income
                             </h4>
-                            <Link href="/accounting/income/other" class="text-sm text-gray-500 hover:text-[#1d4ed8] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors bg-white px-4 py-2 rounded-full border border-gray-200 shadow-sm hover:border-[#1d4ed8]/30">
+                            <Link href="/accounting/cost-of-sales/other" class="text-sm text-gray-500 hover:text-[#1d4ed8] font-bold uppercase tracking-wider flex items-center gap-1.5 transition-colors bg-white px-4 py-2 rounded-full border border-gray-200 shadow-sm hover:border-[#1d4ed8]/30">
                                 View Details <i class="fa-solid fa-arrow-right text-[10px]"></i>
                             </Link>
                         </div>
                         <div class="grid grid-cols-2 md:grid-cols-4 gap-6">
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Income</p>
-                                <p class="text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.other_income) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.other_income) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Costs</p>
-                                <p class="text-[18px] font-bold text-gray-400 leading-none">{{ money(0) }}</p>
+                                <p class="amount-text text-[18px] font-bold text-red-600 leading-none">{{ money(costsByCategory.other_income) }}</p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Profit</p>
-                                <p class="text-[18px] font-bold text-[#1d4ed8] leading-none">{{ money(incomeByCategory.other_income) }}</p>
+                                <p class="text-[18px] font-bold leading-none" :class="(incomeByCategory.other_income - costsByCategory.other_income) >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
+                                    <span class="amount-text">{{ money(incomeByCategory.other_income - costsByCategory.other_income) }}</span>
+                                </p>
                             </div>
                             <div>
                                 <p class="text-[11px] uppercase tracking-wider font-bold text-gray-500 mb-1">Margin %</p>
-                                <p class="text-[18px] font-bold text-gray-900 leading-none">100%</p>
+                                <p class="text-[18px] font-bold text-gray-900 leading-none">{{ calculateMargin(incomeByCategory.other_income, costsByCategory.other_income) }}%</p>
                             </div>
                         </div>
                     </div>
@@ -249,10 +247,12 @@
 <script setup>
 import { computed } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     period: Object,
     periods: Array,
+    dateRange: Object,
     totalIncome: Number,
     totalVat: Number,
     totalCostOfSales: Number,
@@ -272,7 +272,7 @@ const calculateMargin = (income, cost) => {
 };
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 </script>

@@ -70,7 +70,7 @@
                         v-for="(column, colIndex) in columns"
                         :key="colIndex"
                         class="px-3 !py-1"
-                        :class="column.cellClass"
+                        :class="[column.cellClass, { 'email-value': isEmailColumn(column) }]"
                     >
                         <template v-if="!column.component && column.key">
                             {{ row[column.key] }}
@@ -142,6 +142,10 @@ defineProps({
 });
 
 const pagination = reactive({ perPage: '25' });
+
+const isEmailColumn = (column) =>
+    String(column?.key || '').toLowerCase().includes('email') ||
+    String(column?.label || '').toLowerCase() === 'email';
 
 const perPageOptions = [
     { value: '25', name: '25' },

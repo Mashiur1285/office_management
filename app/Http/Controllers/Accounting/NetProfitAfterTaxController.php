@@ -2,75 +2,57 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Models\CostOfSale;
+use App\Models\IncomeEntry;
+use App\Models\NonOperatingEntry;
+use App\Models\OperatingExpense;
+use App\Models\TaxEntry;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class NetProfitAfterTaxController extends Controller
+class NetProfitAfterTaxController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        $period->load(['incomeEntries', 'costOfSales', 'operatingExpenses', 'nonOperatingEntries', 'taxEntries']);
-
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request);
+        $periods = $selection['periods'];
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
+        $nonOperatingEntries = $this->filterBySelection(NonOperatingEntry::query(), $selection)->get();
+        $taxEntries = $this->filterBySelection(TaxEntry::query(), $selection)->get();
 
         // Calculate all P&L components for comprehensive display
-        $totalIncome = $period->total_income;
-        $totalVat = $period->total_vat;
-        $totalCostOfSales = $period->total_cost_of_sales;
-        $grossProfit = $period->gross_profit;
+        $totalIncome = $incomeEntries->sum('amount');
+        $totalVat = $incomeEntries->sum('vat_amount');
+        $totalCostOfSales = $costOfSales->sum('amount');
+        $grossProfit = $totalIncome - $totalCostOfSales;
 
-        $totalOperatingExpenses = $period->total_operating_expenses;
-        $totalOperatingExpensesVat = $period->total_operating_expenses_vat;
-        $totalOperatingExpensesTax = $period->total_operating_expenses_tax;
+        $totalOperatingExpenses = $operatingExpenses->sum('amount');
+        $totalOperatingExpensesVat = $operatingExpenses->sum('vat_amount');
+        $totalOperatingExpensesTax = $operatingExpenses->sum('tax_amount');
         $totalOperatingExpensesWithVatTax = $totalOperatingExpenses + $totalOperatingExpensesVat + $totalOperatingExpensesTax;
-        $operatingProfit = $period->operating_profit;
+        $operatingProfit = $grossProfit - $totalOperatingExpensesWithVatTax;
 
-        $nonOperatingIncome = $period->non_operating_income;
-        $nonOperatingExpenses = $period->non_operating_expenses;
-        $netNonOperating = $period->net_non_operating;
+        $nonOperatingIncome = $nonOperatingEntries->where('type', 'income')->sum('amount');
+        $nonOperatingExpenses = $nonOperatingEntries->where('type', 'expense')
+            ->sum(fn ($entry) => (float) $entry->amount + (float) $entry->tax_amount);
+        $netNonOperating = $nonOperatingIncome - $nonOperatingExpenses;
 
-        $netProfitBeforeTax = $period->net_profit_before_tax;
+        $netProfitBeforeTax = $operatingProfit + $netNonOperating;
 
         // Tax breakdown
-        $currentTax = $period->taxEntries()->where('tax_type', 'current')->sum('amount');
-        $deferredTax = $period->taxEntries()->where('tax_type', 'deferred')->sum('amount');
-        $totalTax = $period->total_tax;
+        $currentTax = $taxEntries->where('tax_type', 'current')->sum('amount');
+        $deferredTax = $taxEntries->where('tax_type', 'deferred')->sum('amount');
+        $totalTax = $taxEntries->sum('amount');
 
-        $netProfitAfterTax = $period->net_profit_after_tax;
+        $netProfitAfterTax = $netProfitBeforeTax - $totalTax;
 
         return Inertia::render('Accounting/NetProfitAfterTax/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'totalIncome' => (float) $totalIncome,
             'totalVat' => (float) $totalVat,
             'totalCostOfSales' => (float) $totalCostOfSales,
@@ -93,24 +75,26 @@ class NetProfitAfterTaxController extends Controller
 
     public function report(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
+        $nonOperatingEntries = $this->filterBySelection(NonOperatingEntry::query(), $selection)->get();
+        $taxEntries = $this->filterBySelection(TaxEntry::query(), $selection)->get();
 
-        $period->load(['incomeEntries', 'costOfSales', 'operatingExpenses', 'nonOperatingEntries', 'taxEntries']);
-
-        $totalIncome = $period->total_income;
-        $totalCostOfSales = $period->total_cost_of_sales;
-        $grossProfit = $period->gross_profit;
-        $operatingProfit = $period->operating_profit;
-        $netNonOperating = $period->net_non_operating;
-        $netProfitBeforeTax = $period->net_profit_before_tax;
-        $totalTax = $period->total_tax;
-        $netProfitAfterTax = $period->net_profit_after_tax;
-        $totalOperatingExpensesWithVatTax = $period->total_operating_expenses
-            + $period->total_operating_expenses_vat
-            + $period->total_operating_expenses_tax;
+        $totalIncome = $incomeEntries->sum('amount');
+        $totalCostOfSales = $costOfSales->sum('amount');
+        $grossProfit = $totalIncome - $totalCostOfSales;
+        $totalOperatingExpensesWithVatTax = $operatingExpenses->sum('amount')
+            + $operatingExpenses->sum('vat_amount')
+            + $operatingExpenses->sum('tax_amount');
+        $operatingProfit = $grossProfit - $totalOperatingExpensesWithVatTax;
+        $netNonOperating = $nonOperatingEntries->where('type', 'income')->sum('amount')
+            - $nonOperatingEntries->where('type', 'expense')->sum(fn ($entry) => (float) $entry->amount + (float) $entry->tax_amount);
+        $netProfitBeforeTax = $operatingProfit + $netNonOperating;
+        $totalTax = $taxEntries->sum('amount');
+        $netProfitAfterTax = $netProfitBeforeTax - $totalTax;
 
         if ($request->query('type') === 'pdf') {
             $fileName = "profit-and-loss-report-" . now()->format('Y-m-d') . '.pdf';

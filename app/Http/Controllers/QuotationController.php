@@ -173,12 +173,26 @@ class QuotationController extends Controller
             'agents' => $agents,
             'organizations' => $organizations,
             'defaultTerms' => self::DEFAULT_TERMS,
-            'companyDefaults' => [
-                'phone' => '+88 01716 864 109 / +88 01332 502 234',
-                'email' => 'zulia.tourstravelsbd@gmail.com',
-                'address' => '25,26,27, Kazi Nazrul Islam Avenue, Banglamotor Trade Center, (Former Happy Rahman Plaza) 4th Floor, Banglamotor Shahbagh, Dhaka-1000.',
-            ],
+            // Whatever the agency entered in Settings, not one customer's details.
+            'companyDefaults' => $this->companyDefaults(),
         ]);
+    }
+
+    /**
+     * The agency's own contact details for a new quotation, read from Settings
+     * so every installation quotes under its own name.
+     *
+     * @return array{phone: ?string, email: ?string, address: ?string}
+     */
+    private function companyDefaults(): array
+    {
+        $settings = \App\Models\Setting::getSettings();
+
+        return [
+            'phone'   => $settings->company_phone,
+            'email'   => $settings->company_email,
+            'address' => $settings->company_address,
+        ];
     }
 
     public function store(Request $request)
@@ -359,11 +373,8 @@ class QuotationController extends Controller
             'officeStaff' => $officeStaff,
             'subcategories' => $subcategories,
             'defaultTerms' => self::DEFAULT_TERMS,
-            'companyDefaults' => [
-                'phone' => '+88 01716 864 109 / +88 01332 502 234',
-                'email' => 'zulia.tourstravelsbd@gmail.com',
-                'address' => '25,26,27, Kazi Nazrul Islam Avenue, Banglamotor Trade Center, (Former Happy Rahman Plaza) 4th Floor, Banglamotor Shahbagh, Dhaka-1000.',
-            ],
+            // Whatever the agency entered in Settings, not one customer's details.
+            'companyDefaults' => $this->companyDefaults(),
         ]);
     }
 

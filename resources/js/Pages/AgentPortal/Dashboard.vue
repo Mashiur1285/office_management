@@ -31,7 +31,7 @@ const filtered = computed(() => {
     });
 });
 
-const fmt = (n) => "৳" + new Intl.NumberFormat("en-BD", { notation: "compact" }).format(n || 0);
+const fmt = (n) => new Intl.NumberFormat("en-BD", { notation: "compact" }).format(n || 0);
 const logout = () => router.post(route("logout"));
 
 const initials = computed(() => {
@@ -127,7 +127,7 @@ const initials = computed(() => {
                         style="backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.8);"
                         :style="`background: ${fin.bg};`">
                         <p class="text-[10px] font-bold uppercase tracking-widest mb-2" :style="`color: ${fin.text}; opacity: 0.6;`">{{ fin.label }}</p>
-                        <p class="text-[22px] font-black leading-none" :style="`color: ${fin.text};`">{{ fin.value }}</p>
+                        <p class="amount-text text-[22px] font-black leading-none">{{ fin.value }}</p>
                         <p class="text-[10px] mt-1 font-medium" :style="`color: ${fin.text}; opacity: 0.4;`">{{ fin.sub }}</p>
                     </div>
                 </div>
@@ -192,11 +192,11 @@ const initials = computed(() => {
                                 <div class="flex items-center gap-4 mt-2">
                                     <div class="flex items-center gap-1">
                                         <span class="text-[10px] text-gray-400">Paid</span>
-                                        <span class="text-[12px] font-black text-emerald-600">{{ fmt(client.paid) }}</span>
+                                        <span class="amount-text text-[12px] font-black">{{ fmt(client.paid) }}</span>
                                     </div>
                                     <div class="flex items-center gap-1">
                                         <span class="text-[10px] text-gray-400">Due</span>
-                                        <span class="text-[12px] font-black" :class="client.due > 0 ? 'text-red-500' : 'text-gray-300'">{{ fmt(client.due) }}</span>
+                                        <span class="amount-text text-[12px] font-black">{{ fmt(client.due) }}</span>
                                     </div>
                                     <div v-if="client.expected_date_to_collect !== '—'" class="flex items-center gap-1 ml-auto">
                                         <font-awesome-icon icon="calendar-days" class="w-3 h-3 text-blue-300" />

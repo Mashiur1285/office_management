@@ -2,71 +2,47 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Models\CostOfSale;
+use App\Models\IncomeEntry;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class GrossProfitController extends Controller
+class GrossProfitController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        $period->load(['incomeEntries', 'costOfSales']);
-
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request);
+        $periods = $selection['periods'];
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
 
         // Calculate totals
-        $totalIncome = $period->total_income;
-        $totalVat = $period->total_vat;
-        $totalCostOfSales = $period->total_cost_of_sales;
-        $grossProfit = $period->gross_profit;
+        $totalIncome = $incomeEntries->sum('amount');
+        $totalVat = $incomeEntries->sum('vat_amount');
+        $totalCostOfSales = $costOfSales->sum('amount');
+        $grossProfit = $totalIncome - $totalCostOfSales;
 
         // Get income breakdown by category
         $incomeByCategory = [
-            'travel_tourism' => $period->incomeEntries()->where('category', 'travel_tourism')->sum('amount'),
-            'manpower_exporting' => $period->incomeEntries()->where('category', 'manpower_exporting')->sum('amount'),
-            'student_package' => $period->incomeEntries()->where('category', 'student_package')->sum('amount'),
-            'other_income' => $period->incomeEntries()->where('category', 'other_income')->sum('amount'),
+            'travel_tourism' => $incomeEntries->where('category', 'travel_tourism')->sum('amount'),
+            'manpower_exporting' => $incomeEntries->where('category', 'manpower_exporting')->sum('amount'),
+            'student_package' => $incomeEntries->where('category', 'student_package')->sum('amount'),
+            'other_income' => $incomeEntries->where('category', 'other_income')->sum('amount'),
         ];
 
         // Get cost of sales breakdown by category
         $costsByCategory = [
-            'travel_tourism' => $period->costOfSales()->where('category', 'travel_tourism')->sum('amount'),
-            'manpower_exporting' => $period->costOfSales()->where('category', 'manpower_exporting')->sum('amount'),
-            'student_package' => $period->costOfSales()->where('category', 'student_package')->sum('amount'),
+            'travel_tourism' => $costOfSales->where('category', 'travel_tourism')->sum('amount'),
+            'manpower_exporting' => $costOfSales->where('category', 'manpower_exporting')->sum('amount'),
+            'student_package' => $costOfSales->where('category', 'student_package')->sum('amount'),
+            'other_income' => $costOfSales->where('category', 'other_income')->sum('amount'),
         ];
 
         return Inertia::render('Accounting/GrossProfit/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'totalIncome' => (float) $totalIncome,
             'totalVat' => (float) $totalVat,
             'totalCostOfSales' => (float) $totalCostOfSales,
@@ -81,36 +57,35 @@ class GrossProfitController extends Controller
                 'travel_tourism' => (float) $costsByCategory['travel_tourism'],
                 'manpower_exporting' => (float) $costsByCategory['manpower_exporting'],
                 'student_package' => (float) $costsByCategory['student_package'],
+                'other_income' => (float) $costsByCategory['other_income'],
             ],
         ]);
     }
 
     public function report(Request $request)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
 
-        $period->load(['incomeEntries', 'costOfSales']);
-
-        $totalIncome = $period->total_income;
-        $totalCostOfSales = $period->total_cost_of_sales;
-        $grossProfit = $period->gross_profit;
+        $totalIncome = $incomeEntries->sum('amount');
+        $totalCostOfSales = $costOfSales->sum('amount');
+        $grossProfit = $totalIncome - $totalCostOfSales;
         $grossMarginPercentage = $totalIncome > 0 ? (($grossProfit / $totalIncome) * 100) : 0;
 
         $incomeByCategory = [
-            'travel_tourism' => $period->incomeEntries()->where('category', 'travel_tourism')->sum('amount'),
-            'manpower_exporting' => $period->incomeEntries()->where('category', 'manpower_exporting')->sum('amount'),
-            'student_package' => $period->incomeEntries()->where('category', 'student_package')->sum('amount'),
-            'other_income' => $period->incomeEntries()->where('category', 'other_income')->sum('amount'),
+            'travel_tourism' => $incomeEntries->where('category', 'travel_tourism')->sum('amount'),
+            'manpower_exporting' => $incomeEntries->where('category', 'manpower_exporting')->sum('amount'),
+            'student_package' => $incomeEntries->where('category', 'student_package')->sum('amount'),
+            'other_income' => $incomeEntries->where('category', 'other_income')->sum('amount'),
         ];
 
         $costsByCategory = [
-            'travel_tourism' => $period->costOfSales()->where('category', 'travel_tourism')->sum('amount'),
-            'manpower_exporting' => $period->costOfSales()->where('category', 'manpower_exporting')->sum('amount'),
-            'student_package' => $period->costOfSales()->where('category', 'student_package')->sum('amount'),
+            'travel_tourism' => $costOfSales->where('category', 'travel_tourism')->sum('amount'),
+            'manpower_exporting' => $costOfSales->where('category', 'manpower_exporting')->sum('amount'),
+            'student_package' => $costOfSales->where('category', 'student_package')->sum('amount'),
+            'other_income' => $costOfSales->where('category', 'other_income')->sum('amount'),
         ];
 
         $handle = fopen('php://memory', 'w');

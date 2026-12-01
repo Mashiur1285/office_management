@@ -157,10 +157,10 @@
                                 </span>
                             </td>
                             <td class="px-6 py-4 text-right">
-                                <span class="font-bold text-gray-900 text-[14px]">{{ money(agent.total_amount) }}</span>
+                                <span class="amount-text font-bold text-gray-900 text-[14px]">{{ money(agent.total_amount) }}</span>
                             </td>
                             <td class="px-6 py-4 text-right">
-                                <span class="font-bold text-[14px]" :class="Number(agent.total_due) > 0 ? 'text-rose-600' : 'text-gray-400'">{{ money(agent.total_due) }}</span>
+                                <span class="amount-text font-bold text-[14px]" :class="Number(agent.total_due) > 0 ? 'text-rose-600' : 'text-gray-400'">{{ money(agent.total_due) }}</span>
                             </td>
                             <td class="px-6 py-4 text-right border-l border-transparent group-hover:border-gray-100">
                                 <div class="flex items-center justify-end gap-1.5 transition-opacity">
@@ -234,7 +234,7 @@ const searchQuery = ref("");
 
 const money = (value) => {
     return (
-        "৳" +
+        "" +
         new Intl.NumberFormat("en-BD", {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,

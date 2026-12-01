@@ -41,8 +41,6 @@ class AirlineTicketsExport implements FromCollection, WithHeadings, WithMapping
             'Arrival Date',
             'Arrival',
             'Status',
-            'Purchased',
-            'Purchase Date',
         ];
     }
 
@@ -66,8 +64,6 @@ class AirlineTicketsExport implements FromCollection, WithHeadings, WithMapping
             $ticket->arrival_date ? Carbon::parse($ticket->arrival_date)->format('d M Y') : '',
             $ticket->arrival_time,
             ucfirst($ticket->status),
-            $ticket->is_purchased ? 'Yes' : 'No',
-            $ticket->purchase_date ? Carbon::parse($ticket->purchase_date)->format('d M Y') : '',
         ];
     }
 }

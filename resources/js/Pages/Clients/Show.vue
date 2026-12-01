@@ -67,7 +67,7 @@
                         </div>
                         <div class="min-w-0">
                             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider leading-tight">Paid</p>
-                            <p class="text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.paid_amount) }}</p>
+                            <p class="amount-text text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.paid_amount) }}</p>
                         </div>
                     </div>
                 </div>
@@ -80,7 +80,7 @@
                         </div>
                         <div class="min-w-0">
                             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider leading-tight">Due</p>
-                            <p class="text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.current_due) }}</p>
+                            <p class="amount-text text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.current_due) }}</p>
                         </div>
                     </div>
                 </div>
@@ -93,7 +93,7 @@
                         </div>
                         <div class="min-w-0">
                             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider leading-tight">Total Fee</p>
-                            <p class="text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.total_fee) }}</p>
+                            <p class="amount-text text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.total_fee) }}</p>
                         </div>
                     </div>
                 </div>
@@ -120,7 +120,7 @@
                         <div class="flex-1 min-w-0">
                             <p class="text-xs font-medium text-gray-500 uppercase tracking-wider leading-tight">VAT Unpaid</p>
                             <div class="flex items-center gap-2">
-                                <p class="text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.vat_unpaid) }}</p>
+                                <p class="amount-text text-xl font-bold text-gray-900 break-words leading-tight">{{ money(client.vat_unpaid) }}</p>
                                 <svg v-if="client.vat_paid" class="h-5 w-5 text-blue-600" fill="currentColor" viewBox="0 0 20 20">
                                     <path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clip-rule="evenodd"/>
                                 </svg>
@@ -140,11 +140,11 @@
                 <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
                     <div class="rounded-xl border border-blue-100 bg-blue-50/40 p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-blue-700">Total Received</p>
-                        <p class="mt-2 text-2xl font-bold text-blue-700">{{ money(client.total_received) }}</p>
+                        <p class="amount-text mt-2 text-2xl font-bold text-blue-700">{{ money(client.total_received) }}</p>
                     </div>
                     <div class="rounded-xl border border-rose-100 bg-rose-50/40 p-4">
                         <p class="text-xs font-semibold uppercase tracking-wide text-rose-600">Total Refunded</p>
-                        <p class="mt-2 text-2xl font-bold text-rose-600">{{ money(client.total_refunded) }}</p>
+                        <p class="amount-text mt-2 text-2xl font-bold text-rose-600">{{ money(client.total_refunded) }}</p>
                     </div>
                 </div>
             </section>
@@ -194,7 +194,7 @@
                                     <td class="px-4 py-3 capitalize">{{ record.source || '—' }}</td>
                                     <td class="px-4 py-3">{{ record.agent_name || '—' }}</td>
                                     <td class="px-4 py-3 text-right font-semibold" :class="record.type === 'refund' ? 'text-rose-600' : 'text-blue-700'">
-                                        {{ money(record.amount) }}
+                                        <span class="amount-text">{{ money(record.amount) }}</span>
                                     </td>
                                     <td class="px-4 py-3">{{ record.payment_method || '—' }}</td>
                                     <td class="px-4 py-3 max-w-xs truncate">{{ record.notes || '—' }}</td>
@@ -348,8 +348,8 @@
                                 </div>
                             </div>
 
-                            <!-- Status Badges -->
-                            <div class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
+                            <!-- Status Badges: manpower work only -->
+                            <div v-if="client.is_manpower" class="bg-white rounded-2xl shadow-sm border border-gray-100 p-6">
                                 <h2 class="text-lg font-bold text-gray-900 mb-4 flex items-center gap-2">
                                     <div class="h-8 w-1 bg-gradient-to-b from-[#1d4ed8] to-[#2d8262] rounded-full"></div>
                                     Processing Status
@@ -407,7 +407,7 @@
                                         <div class="flex items-start gap-3 p-3 bg-gray-50 rounded-xl">
                                             <div class="flex-1 min-w-0">
                                                 <p class="text-xs font-semibold text-gray-500 uppercase">Paid Amount</p>
-                                                <p class="text-sm font-medium text-gray-900">{{ money(client.vat_paid_amount) }}</p>
+                                                <p class="amount-text text-sm font-medium text-gray-900">{{ money(client.vat_paid_amount) }}</p>
                                             </div>
                                         </div>
                                     </div>
@@ -423,9 +423,9 @@
                                 <!-- VAT Payment Form -->
                                 <form v-else-if="!props.readOnly" @submit.prevent="submitVatPayment" class="space-y-4">
                                     <div class="p-3 bg-orange-50 rounded-xl space-y-1">
-                                        <p class="text-sm font-medium text-orange-800">Total VAT: <span class="font-bold">{{ money(client.vat_receivable) }}</span></p>
-                                        <p v-if="client.vat_paid_amount > 0" class="text-sm font-medium text-gray-600">Already Paid: <span class="font-bold">{{ money(client.vat_paid_amount) }}</span></p>
-                                        <p class="text-sm font-medium text-orange-800">Amount to Pay: <span class="font-bold">{{ money(client.vat_unpaid) }}</span></p>
+                                        <p class="amount-text text-sm font-medium text-orange-800">Total VAT: <span class="font-bold">{{ money(client.vat_receivable) }}</span></p>
+                                        <p v-if="client.vat_paid_amount > 0" class="amount-text text-sm font-medium text-gray-600">Already Paid: <span class="font-bold">{{ money(client.vat_paid_amount) }}</span></p>
+                                        <p class="amount-text text-sm font-medium text-orange-800">Amount to Pay: <span class="font-bold">{{ money(client.vat_unpaid) }}</span></p>
                                     </div>
                                     <div>
                                         <label class="block text-sm font-semibold text-gray-700 mb-2">Chalan Number</label>
@@ -455,9 +455,9 @@
                                     </button>
                                 </form>
                                 <div v-else class="p-3 bg-orange-50 rounded-xl space-y-1">
-                                    <p class="text-sm font-medium text-orange-800">Total VAT: <span class="font-bold">{{ money(client.vat_receivable) }}</span></p>
-                                    <p v-if="client.vat_paid_amount > 0" class="text-sm font-medium text-gray-600">Already Paid: <span class="font-bold">{{ money(client.vat_paid_amount) }}</span></p>
-                                    <p class="text-sm font-medium text-orange-800">Unpaid VAT: <span class="font-bold">{{ money(client.vat_unpaid) }}</span></p>
+                                    <p class="amount-text text-sm font-medium text-orange-800">Total VAT: <span class="font-bold">{{ money(client.vat_receivable) }}</span></p>
+                                    <p v-if="client.vat_paid_amount > 0" class="amount-text text-sm font-medium text-gray-600">Already Paid: <span class="font-bold">{{ money(client.vat_paid_amount) }}</span></p>
+                                    <p class="amount-text text-sm font-medium text-orange-800">Unpaid VAT: <span class="font-bold">{{ money(client.vat_unpaid) }}</span></p>
                                 </div>
                             </div>
                         </div>
@@ -804,7 +804,7 @@ const formatDate = (dateString) => {
 
 const money = (value) => {
     if (value === null || value === undefined || value === "") return "—";
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
 };
 
 const progressText = computed(() => {

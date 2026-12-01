@@ -119,6 +119,7 @@
                             @if($departureTime) Departure: {{ $departureTime }}
                             @else Please reconfirm departure time
                             @endif
+                            @if(!empty($arrivalTime)) &nbsp;·&nbsp; Arrival: {{ $arrivalTime }} @endif
                         </div>
                     </div>
                 </div>
@@ -196,13 +197,30 @@
                         <span class="info-label">To</span>
                         <span class="info-value">{{ $destination }}</span>
                     </div>
-                    @if(!empty($arrivalDate))
+                    @if(!empty($arrivalDate) || !empty($arrivalTime))
                     <div class="info-row">
-                        <span class="info-label">Arrival Date</span>
-                        <span class="info-value">{{ $arrivalDate }}@if(!empty($arrivalTime)) &nbsp;·&nbsp; {{ $arrivalTime }}@endif</span>
+                        <span class="info-label">New Arrival</span>
+                        <span class="info-value">{{ $arrivalDate }}@if(!empty($arrivalDate) && !empty($arrivalTime)) &nbsp;·&nbsp; @endif{{ $arrivalTime }}</span>
                     </div>
                     @endif
                 </div>
+
+                @if(!empty($itinerary) && count($itinerary) > 1)
+                <div class="section-title">Full Itinerary</div>
+                <div>
+                    @foreach($itinerary as $i => $leg)
+                    <div class="info-row">
+                        <span class="info-label">Flight {{ $i + 1 }}</span>
+                        <span class="info-value">
+                            {{ $leg['origin'] ?? '' }} &rarr; {{ $leg['destination'] ?? '' }}
+                            @if(!empty($leg['departure_date'])) &nbsp;·&nbsp; {{ $leg['departure_date'] }}@endif
+                            @if(!empty($leg['departure_time'])) {{ $leg['departure_time'] }}@endif
+                            @if(!empty($leg['flight_number'])) &nbsp;·&nbsp; {{ $leg['flight_number'] }}@endif
+                        </span>
+                    </div>
+                    @endforeach
+                </div>
+                @endif
 
                 <!-- Transit Info -->
                 @if(!empty($transits) && count($transits) > 0)
@@ -211,8 +229,13 @@
                     @foreach($transits as $i => $transit)
                     <div class="transit-item">
                         <strong>Transit {{ $i + 1 }}:</strong> {{ $transit['at'] ?? '—' }}
-                        @if(!empty($transit['date'])) &nbsp;·&nbsp; {{ $transit['date'] }} @endif
-                        @if(!empty($transit['time'])) &nbsp;·&nbsp; {{ $transit['time'] }} @endif
+                        @if(!empty($transit['arrival_date']) || !empty($transit['arrival_time']))
+                            &nbsp;·&nbsp; Arrives {{ trim(($transit['arrival_date'] ?? '') . ' ' . ($transit['arrival_time'] ?? '')) }}
+                        @endif
+                        @if(!empty($transit['departure_date']) || !empty($transit['departure_time']))
+                            &nbsp;·&nbsp; Departs {{ trim(($transit['departure_date'] ?? '') . ' ' . ($transit['departure_time'] ?? '')) }}
+                        @endif
+                        @if(!empty($transit['layover'])) &nbsp;·&nbsp; Layover {{ $transit['layover'] }} @endif
                     </div>
                     @endforeach
                 </div>

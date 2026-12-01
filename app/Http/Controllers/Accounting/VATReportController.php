@@ -2,62 +2,48 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
 use App\Models\AccountingPeriod;
+use App\Models\IncomeEntry;
+use App\Models\VATPayment;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class VATReportController extends Controller
+class VATReportController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get all periods with their VAT data
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request, true);
+        $periods = $selection['visiblePeriods'];
 
-        $reportData = $periods->map(function ($period) {
-            return [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'start_date' => $period->start_date->format('Y-m-d'),
-                'end_date' => $period->end_date->format('Y-m-d'),
-                'status' => $period->status,
-                'total_vat' => (float) $period->total_vat,
-                'total_payments' => (float) $period->total_vat_payments,
-                'balance' => (float) $period->vat_balance,
-                'payments' => $period->vatPayments()->latest()->get()->map(fn($payment) => [
-                    'id' => $payment->id,
-                    'payment_amount' => (float) $payment->payment_amount,
-                    'chalan_number' => $payment->chalan_number,
-                    'chalan_slip' => $payment->chalan_slip,
-                    'payment_date' => $payment->payment_date->format('Y-m-d'),
-                    'notes' => $payment->notes,
-                ]),
-            ];
-        });
+        $reportData = $this->periodReportData($periods, $selection);
 
         return Inertia::render('Accounting/VATReport/Index', [
             'periods' => $reportData,
+            'dateRange' => $selection['dateRange'],
         ]);
     }
 
     public function report(Request $request)
     {
-        $periods = AccountingPeriod::latest()->get();
+        $selection = $this->accountingPeriodSelection($request, true);
+        $periods = $selection['visiblePeriods'];
+        $reportData = $this->periodReportData($periods, $selection);
 
-        $overallTotalVat = $periods->sum('total_vat');
-        $overallTotalPayments = $periods->sum('total_vat_payments');
+        $overallTotalVat = $reportData->sum('total_vat');
+        $overallTotalPayments = $reportData->sum('total_payments');
         $overallOutstandingBalance = $overallTotalVat - $overallTotalPayments;
 
         if ($request->query('type') === 'pdf') {
             $fileName = "vat-report-" . now()->format('Y-m-d') . '.pdf';
 
             return Pdf::loadView('pdfs.vat_report', [
-                'periods' => $periods,
+                'periods' => $reportData,
                 'overallTotalVat' => $overallTotalVat,
                 'overallTotalPayments' => $overallTotalPayments,
                 'overallOutstandingBalance' => $overallOutstandingBalance,
+                'dateRange' => $selection['dateRange'],
             ])->download($fileName);
         }
 
@@ -74,30 +60,30 @@ class VATReportController extends Controller
         // Per-Period VAT Summary
         fputcsv($handle, ['Per-Period VAT Summary']);
         fputcsv($handle, ['Period', 'Date Range', 'Total VAT', 'Payments', 'Balance', 'Status']);
-        foreach ($periods as $period) {
+        foreach ($reportData as $period) {
             fputcsv($handle, [
-                $period->name,
-                $period->start_date->format('Y-m-d') . ' - ' . $period->end_date->format('Y-m-d'),
-                $period->total_vat,
-                $period->total_vat_payments,
-                $period->vat_balance,
-                $period->status,
+                $period['name'],
+                $period['start_date'] . ' - ' . $period['end_date'],
+                $period['total_vat'],
+                $period['total_payments'],
+                $period['balance'],
+                $period['status'],
             ]);
         }
         fputcsv($handle, []);
 
         // Detailed Payment History for each period
         fputcsv($handle, ['Detailed Payment History']);
-        foreach ($periods as $period) {
-            if ($period->vatPayments->count() > 0) {
-                fputcsv($handle, ['Payments for Period: ' . $period->name]);
+        foreach ($reportData as $period) {
+            if (count($period['payments']) > 0) {
+                fputcsv($handle, ['Payments for Period: ' . $period['name']]);
                 fputcsv($handle, ['Date', 'Amount', 'Chalan Number', 'Notes']);
-                foreach ($period->vatPayments as $payment) {
+                foreach ($period['payments'] as $payment) {
                     fputcsv($handle, [
-                        $payment->payment_date->format('Y-m-d'),
-                        $payment->payment_amount,
-                        $payment->chalan_number,
-                        $payment->notes,
+                        $payment['payment_date'],
+                        $payment['payment_amount'],
+                        $payment['chalan_number'],
+                        $payment['notes'],
                     ]);
                 }
                 fputcsv($handle, []);
@@ -114,5 +100,62 @@ class VATReportController extends Controller
             'Content-Type' => 'text/csv',
             'Content-Disposition' => 'attachment; filename="' . $fileName . '"',
         ]);
+    }
+
+    private function periodReportData(Collection $periods, array $selection): Collection
+    {
+        $periodIds = $periods->pluck('id')->all();
+
+        $entriesQuery = IncomeEntry::query()->whereIn('accounting_period_id', $periodIds);
+        $paymentsQuery = VATPayment::query()->whereIn('accounting_period_id', $periodIds);
+
+        if ($selection['isCustom']) {
+            $range = [
+                $selection['startDate']->copy()->startOfDay(),
+                $selection['endDate']->copy()->endOfDay(),
+            ];
+            $entriesQuery->whereBetween('created_at', $range);
+            $paymentsQuery->whereBetween('payment_date', $range);
+        }
+
+        $entriesByPeriod = $entriesQuery->get()->groupBy('accounting_period_id');
+        $paymentsByPeriod = $paymentsQuery->latest()->get()->groupBy('accounting_period_id');
+
+        return $periods->map(function (AccountingPeriod $period) use ($entriesByPeriod, $paymentsByPeriod, $selection) {
+            $payments = $paymentsByPeriod->get($period->id, collect());
+            $totalVat = (float) $entriesByPeriod->get($period->id, collect())->sum('vat_amount');
+            $totalPayments = (float) $payments->sum('payment_amount');
+            $displayStart = $period->start_date->copy();
+            $displayEnd = $period->end_date->copy();
+
+            if ($selection['isCustom']) {
+                if ($selection['startDate']->gt($displayStart)) {
+                    $displayStart = $selection['startDate']->copy();
+                }
+                if ($selection['endDate']->lt($displayEnd)) {
+                    $displayEnd = $selection['endDate']->copy();
+                }
+            }
+
+            return [
+                'id' => $period->id,
+                'name' => $period->name,
+                'type' => $period->type,
+                'start_date' => $displayStart->format('Y-m-d'),
+                'end_date' => $displayEnd->format('Y-m-d'),
+                'status' => $period->status,
+                'total_vat' => $totalVat,
+                'total_payments' => $totalPayments,
+                'balance' => $totalVat - $totalPayments,
+                'payments' => $payments->map(fn (VATPayment $payment) => [
+                    'id' => $payment->id,
+                    'payment_amount' => (float) $payment->payment_amount,
+                    'chalan_number' => $payment->chalan_number,
+                    'chalan_slip' => $payment->chalan_slip,
+                    'payment_date' => $payment->payment_date?->format('Y-m-d'),
+                    'notes' => $payment->notes,
+                ])->values()->all(),
+            ];
+        })->values();
     }
 }

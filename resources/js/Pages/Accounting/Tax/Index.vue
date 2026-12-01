@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Period: {{ period.name }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="route('accounting.tax.report')" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.tax.report', { start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
-                        <a :href="route('accounting.tax.report', { type: 'pdf' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <a :href="route('accounting.tax.report', { type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-pdf text-red-600"></i>
                             PDF
                         </a>
@@ -33,15 +29,15 @@
                     <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Current Tax</div>
-                            <div class="text-[32px] font-bold text-amber-600">{{ money(totalCurrentTax) }}</div>
+                            <div class="amount-text text-[32px] font-bold text-amber-600">{{ money(totalCurrentTax) }}</div>
                         </div>
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Deferred Tax</div>
-                            <div class="text-[32px] font-bold text-amber-600">{{ money(totalDeferredTax) }}</div>
+                            <div class="amount-text text-[32px] font-bold text-amber-600">{{ money(totalDeferredTax) }}</div>
                         </div>
                         <div class="bg-white rounded-[24px] shadow-[0_4px_12px_rgba(0,0,0,0.05)] border-2 border-orange-500 p-6 flex flex-col justify-center transform scale-105">
                             <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Tax</div>
-                            <div class="text-[36px] font-bold text-orange-600 leading-none">{{ money(totalTax) }}</div>
+                            <div class="amount-text text-[36px] font-bold text-orange-600 leading-none">{{ money(totalTax) }}</div>
                         </div>
                     </div>
 
@@ -50,7 +46,7 @@
                         <div class="flex-1 text-center sm:text-left">
                             <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-1">Net Profit Before Tax</div>
                             <Link href="/accounting/net-profit-before-tax" class="text-[24px] font-bold text-[#1d4ed8] hover:text-[#1e40af] transition-colors">
-                                {{ money(netProfitBeforeTax) }}
+                                <span class="amount-text">{{ money(netProfitBeforeTax) }}</span>
                             </Link>
                         </div>
                         <div class="hidden sm:block">
@@ -59,7 +55,7 @@
                         <div class="flex-1 text-center sm:text-right">
                             <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-1">Net Profit After Tax</div>
                             <div class="text-[28px] font-bold leading-none" :class="netProfitAfterTax >= 0 ? 'text-[#1d4ed8]' : 'text-red-500'">
-                                {{ money(netProfitAfterTax) }}
+                                <span class="amount-text">{{ money(netProfitAfterTax) }}</span>
                             </div>
                         </div>
                     </div>
@@ -95,7 +91,7 @@
                                     <div v-if="entry.notes" class="text-xs text-gray-500 mt-2">{{ entry.notes }}</div>
                                 </div>
                                 <div class="flex flex-col items-end gap-2">
-                                    <span class="font-bold text-amber-600 text-[16px]">{{ money(entry.amount) }}</span>
+                                    <span class="amount-text font-bold text-amber-600 text-[16px]">{{ money(entry.amount) }}</span>
                                     <div class="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <button @click="editEntry(entry, 'current')" class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-amber-500 hover:bg-amber-50 transition" title="Edit entry">
                                             <i class="fa-solid fa-pen-to-square w-3 h-3"></i>
@@ -111,7 +107,7 @@
 
                     <div class="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center">
                         <span class="text-[11px] uppercase tracking-wider font-bold text-gray-500">Total Current Tax:</span>
-                        <span class="text-[20px] font-bold text-amber-600">{{ money(totalCurrentTax) }}</span>
+                        <span class="amount-text text-[20px] font-bold text-amber-600">{{ money(totalCurrentTax) }}</span>
                     </div>
                 </div>
 
@@ -142,7 +138,7 @@
                                     <div v-if="entry.notes" class="text-xs text-gray-500 mt-2">{{ entry.notes }}</div>
                                 </div>
                                 <div class="flex flex-col items-end gap-2">
-                                    <span class="font-bold text-amber-600 text-[16px]">{{ money(entry.amount) }}</span>
+                                    <span class="amount-text font-bold text-amber-600 text-[16px]">{{ money(entry.amount) }}</span>
                                     <div class="flex gap-1.5 opacity-0 group-hover:opacity-100 transition-opacity">
                                         <button @click="editEntry(entry, 'deferred')" class="w-7 h-7 rounded-full flex items-center justify-center text-gray-400 hover:text-amber-500 hover:bg-amber-50 transition" title="Edit entry">
                                             <i class="fa-solid fa-pen-to-square w-3 h-3"></i>
@@ -158,7 +154,7 @@
 
                     <div class="mt-6 pt-4 border-t border-gray-100 flex justify-between items-center">
                         <span class="text-[11px] uppercase tracking-wider font-bold text-gray-500">Total Deferred Tax:</span>
-                        <span class="text-[20px] font-bold text-amber-600">{{ money(totalDeferredTax) }}</span>
+                        <span class="amount-text text-[20px] font-bold text-amber-600">{{ money(totalDeferredTax) }}</span>
                     </div>
                 </div>
             </div>
@@ -299,7 +295,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-[11px] font-bold text-gray-700 mb-1.5 uppercase tracking-wider">Amount (৳) *</label>
+                            <label class="block text-[11px] font-bold text-gray-700 mb-1.5 uppercase tracking-wider">Amount () *</label>
                             <input
                                 v-model.number="form.amount"
                                 type="number"
@@ -346,11 +342,13 @@
 <script setup>
 import { ref, onMounted, onUnmounted, watch } from 'vue';
 import { Head, router, Link } from '@inertiajs/vue3';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 import IconButton from '@/Components/Buttons/IconButton.vue';
 
 const props = defineProps({
     period: Object,
     periods: Array,
+    dateRange: Object,
     currentTaxEntries: Array,
     deferredTaxEntries: Array,
     totalCurrentTax: Number,
@@ -406,8 +404,8 @@ onUnmounted(() => {
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const filterClients = () => {
@@ -467,6 +465,17 @@ const showAddModal = (taxType) => {
     showModal.value = true;
 };
 
+// The server can refuse an entry for reasons this form has no field for — a
+// closed accounting period, for one — so show whatever it said rather than
+// leaving the dialog open with no explanation.
+const showErrors = (errors) => {
+    const messages = Object.values(errors).flat().filter(Boolean);
+
+    if (messages.length) {
+        alert(messages.join('\n'));
+    }
+};
+
 const submitForm = () => {
     if (targetType.value === 'client' && !form.value.client_id) {
         alert('Please select a client.');
@@ -489,10 +498,12 @@ const submitForm = () => {
     if (editingEntry.value) {
         router.put(`/accounting/tax/${editingEntry.value.id}`, data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     } else {
         router.post('/accounting/tax', data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     }
 };

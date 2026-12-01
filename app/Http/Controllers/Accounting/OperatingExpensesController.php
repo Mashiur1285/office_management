@@ -2,8 +2,7 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Services\AccountingPeriodGuard;
 use App\Models\Client;
 use App\Models\OfficeStaff;
 use App\Models\OperatingExpense;
@@ -11,28 +10,15 @@ use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class OperatingExpensesController extends Controller
+class OperatingExpensesController extends AccountingController
 {
-    public function showCategory($category)
+    public function showCategory(Request $request, $category)
     {
-        // Get active period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
-
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
         // Get operating expenses for this category and period
-        $entries = OperatingExpense::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(OperatingExpense::query(), $selection)
             ->where('category', $category)
             ->with('client:id,name,passport_number', 'staff:id,name')
             ->orderBy('created_at', 'desc')
@@ -53,8 +39,7 @@ class OperatingExpensesController extends Controller
                 'total' => $items->sum('amount') + $items->sum('vat_amount') + $items->sum('tax_amount'),
             ]);
 
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $periods = $selection['periods'];
 
         // Get all clients for selection dropdown
         $clients = Client::select('id', 'name', 'passport_number')
@@ -82,18 +67,9 @@ class OperatingExpensesController extends Controller
         return Inertia::render('Accounting/OperatingExpenses/Index', [
             'category' => $category,
             'categoryName' => $categoryNames[$category] ?? $category,
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'entries' => $entries->map(fn($e) => [
                 'id' => $e->id,
                 'client_id' => $e->client_id,
@@ -161,6 +137,8 @@ class OperatingExpensesController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) ($validated['accounting_period_id'] ?? 0));
+
         $validated['vat_rate'] = $validated['vat_rate'] ?? 0;
         $validated['tax_rate'] = $validated['tax_rate'] ?? 0;
 
@@ -187,11 +165,7 @@ class OperatingExpensesController extends Controller
                 $validated['due_amount'] = null;
             }
         } else {
-            if (empty($validated['client_id'])) {
-                return redirect()->back()->withErrors([
-                    'client_id' => 'Please select a client.'
-                ])->withInput();
-            }
+            // Client is optional for administrative / selling_marketing / general expenses.
             $validated['staff_id'] = null;
             $validated['salary_amount'] = null;
             $validated['bonus_amount'] = null;
@@ -223,6 +197,8 @@ class OperatingExpensesController extends Controller
             'notes' => 'nullable|string',
         ]);
 
+        app(AccountingPeriodGuard::class)->assertOpen((int) $operatingExpense->accounting_period_id);
+
         $validated['vat_rate'] = $validated['vat_rate'] ?? 0;
         $validated['tax_rate'] = $validated['tax_rate'] ?? 0;
 
@@ -249,11 +225,7 @@ class OperatingExpensesController extends Controller
                 $validated['due_amount'] = null;
             }
         } else {
-            if (empty($validated['client_id'])) {
-                return redirect()->back()->withErrors([
-                    'client_id' => 'Please select a client.'
-                ])->withInput();
-            }
+            // Client is optional for administrative / selling_marketing / general expenses.
             $validated['staff_id'] = null;
             $validated['salary_amount'] = null;
             $validated['bonus_amount'] = null;
@@ -277,6 +249,8 @@ class OperatingExpensesController extends Controller
 
     public function destroy(OperatingExpense $operatingExpense)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $operatingExpense->accounting_period_id);
+
         $operatingExpense->delete();
 
         return redirect()->back()->with('success', 'Operating expense entry deleted successfully.');
@@ -284,12 +258,10 @@ class OperatingExpensesController extends Controller
 
     public function report(Request $request, $category)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
 
-        $entries = OperatingExpense::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(OperatingExpense::query(), $selection)
             ->where('category', $category)
             ->with('client:id,name,passport_number', 'staff:id,name')
             ->orderBy('created_at', 'desc')

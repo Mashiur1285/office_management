@@ -21,7 +21,7 @@
         <header class="relative z-10 flex items-center justify-between px-8 py-5">
             <div class="flex items-center gap-3">
                 <div class="w-16 h-16 rounded-2xl overflow-hidden ring-1 ring-white/15 shadow-xl flex-shrink-0 bg-white p-1">
-                    <img src="/images/zulia.jpeg" alt="Logo" class="w-full h-full object-contain" />
+                    <img :src="logoUrl" alt="Logo" class="w-full h-full object-contain" />
                 </div>
                 <div>
                     <p class="text-white font-semibold text-[15px] leading-tight">{{ appName }}</p>
@@ -58,37 +58,45 @@
                 <p class="text-white/30 text-sm">Select a module to continue</p>
             </div>
 
-            <!-- Tiles -->
-            <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 w-full max-w-5xl">
-                <button
-                    v-for="(mod, index) in visibleModules"
-                    :key="mod.name"
-                    class="tile group relative flex flex-col items-center justify-center gap-3.5 p-5 rounded-2xl text-left overflow-hidden"
-                    :style="{ '--glow': mod.iconColor, animationDelay: `${index * 50}ms` }"
-                    @click="navigate(mod.route)"
-                >
-                    <!-- Glass base -->
-                    <div class="absolute inset-0 rounded-2xl transition-all duration-300"
-                         style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);"></div>
-                    <!-- Hover glow border -->
-                    <div class="tile-glow-border absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-all duration-300"
-                         :style="{ boxShadow: `inset 0 0 0 1px ${mod.iconColor}40, 0 0 30px ${mod.iconColor}20` }"></div>
-                    <!-- Top accent line -->
-                    <div class="tile-accent-line absolute top-0 left-4 right-4 h-px rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300"
-                         :style="{ background: `linear-gradient(90deg, transparent, ${mod.iconColor}80, transparent)` }"></div>
+            <!-- Module groups -->
+            <div class="w-full max-w-5xl space-y-8">
+                <section v-for="(group, groupIndex) in visibleGroups" :key="group.key">
+                    <p v-if="group.title" class="mb-3 pl-1 text-xs font-semibold uppercase tracking-[0.28em] text-white/35">
+                        {{ group.title }}
+                    </p>
 
-                    <!-- Icon -->
-                    <div class="relative flex items-center justify-center w-12 h-12 rounded-xl transition-all duration-300 group-hover:scale-110"
-                         :style="{ background: `${mod.iconColor}18` }">
-                        <font-awesome-icon :icon="mod.icon" class="w-5 h-5 transition-all duration-300" :style="{ color: mod.iconColor }" />
-                    </div>
+                    <div class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
+                        <button
+                            v-for="(mod, index) in group.modules"
+                            :key="mod.name"
+                            class="tile group relative flex flex-col items-center justify-center gap-3.5 p-5 rounded-2xl text-left overflow-hidden"
+                            :style="{ '--glow': mod.iconColor, animationDelay: `${(groupIndex * 6 + index) * 50}ms` }"
+                            @click="navigate(mod.route)"
+                        >
+                            <!-- Glass base -->
+                            <div class="absolute inset-0 rounded-2xl transition-all duration-300"
+                                 style="background: rgba(255,255,255,0.04); border: 1px solid rgba(255,255,255,0.07);"></div>
+                            <!-- Hover glow border -->
+                            <div class="tile-glow-border absolute inset-0 rounded-2xl opacity-0 group-hover:opacity-100 transition-all duration-300"
+                                 :style="{ boxShadow: `inset 0 0 0 1px ${mod.iconColor}40, 0 0 30px ${mod.iconColor}20` }"></div>
+                            <!-- Top accent line -->
+                            <div class="tile-accent-line absolute top-0 left-4 right-4 h-px rounded-full opacity-0 group-hover:opacity-100 transition-all duration-300"
+                                 :style="{ background: `linear-gradient(90deg, transparent, ${mod.iconColor}80, transparent)` }"></div>
 
-                    <!-- Text -->
-                    <div class="relative text-center w-full">
-                        <p class="text-white/85 font-semibold text-[13px] leading-tight group-hover:text-white transition-colors duration-200">{{ mod.name }}</p>
-                        <p class="text-white/25 text-[10px] mt-0.5 leading-tight group-hover:text-white/40 transition-colors duration-200">{{ mod.description }}</p>
+                            <!-- Icon -->
+                            <div class="relative flex items-center justify-center w-12 h-12 rounded-xl transition-all duration-300 group-hover:scale-110"
+                                 :style="{ background: `${mod.iconColor}18` }">
+                                <font-awesome-icon :icon="mod.icon" class="w-5 h-5 transition-all duration-300" :style="{ color: mod.iconColor }" />
+                            </div>
+
+                            <!-- Text -->
+                            <div class="relative text-center w-full">
+                                <p class="text-white/85 font-semibold text-[13px] leading-tight group-hover:text-white transition-colors duration-200">{{ mod.name }}</p>
+                                <p class="text-white/25 text-[10px] mt-0.5 leading-tight group-hover:text-white/40 transition-colors duration-200">{{ mod.description }}</p>
+                            </div>
+                        </button>
                     </div>
-                </button>
+                </section>
             </div>
         </main>
 
@@ -124,7 +132,8 @@ defineOptions({ layout: null });
 const $page = usePage();
 const userPermissions = computed(() => $page.props.userPermissions || []);
 const userRoles      = computed(() => $page.props.userRoles || []);
-const appName        = computed(() => $page.props.settings?.app_name || "Zulia");
+const appName        = computed(() => $page.props.settings?.app_name || "Aurora Digital Labs");
+const logoUrl        = computed(() => $page.props.settings?.logo_url || "/images/aurora.jpeg");
 const userName       = computed(() => $page.props.auth?.user?.name || "User");
 const userInitial    = computed(() => userName.value.charAt(0).toUpperCase());
 const userRole       = computed(() => userRoles.value[0] || "Staff");
@@ -133,26 +142,49 @@ const hasPermission    = (p) => !p || userPermissions.value.includes(p) || userP
 const hasAnyPermission = (ps) => !ps || ps.some(hasPermission);
 const isAdmin          = computed(() => userRoles.value.some(r => ["admin","super-admin","superadmin","Admin","Super Admin"].includes(r)));
 
-const allModules = [
-    { name:"Dashboard",        description:"Overview & analytics",       icon:"house",          route:"/dashboard",              permission:"dashboard.view",       iconColor:"#60a5fa" },
-    { name:"Operations",       description:"Quotations & Invoices",      icon:"cubes",          route:"/quotations",             permissions:["quotation.view","invoice.view"], iconColor:"#fb923c" },
-    { name:"Airline Tickets",  description:"Flight ticket management",   icon:"plane-departure",route:"/airline-tickets",        permission:null,                   iconColor:"#38bdf8" },
-    { name:"Registrations",    description:"Clients, Agents & more",     icon:"layer-group",    route:"/clients",                permissions:["client.view","agent.view","office-staff.view","bd-company.view","foreign-company.view"], iconColor:"#a78bfa" },
-    { name:"Database",         description:"View-only records",          icon:"database",       route:"/database/clients",       permissions:["client.view","agent.view","office-staff.view","bd-company.view","foreign-company.view"], iconColor:"#34d399" },
-    { name:"Accounts",         description:"Financial reports",          icon:"chart-line",     route:"/accounting",             permission:"accounting.view",       iconColor:"#2dd4bf" },
-    { name:"Reports",          description:"Business reports",           icon:"chart-bar",      route:"/reports/refund-report",  permissions:["reports.view","reports.*","accounting.view","invoice.view","client.view"], iconColor:"#fb7185" },
-    { name:"ACL",              description:"Users & Roles",              icon:"user-shield",    route:"/users",                  adminOnly:true,                    iconColor:"#818cf8" },
-    { name:"Settings",         description:"System configuration",       icon:"gear",           route:"/settings",               permission:"settings.view",        iconColor:"#fbbf24" },
-    { name:"My Notepad",       description:"Personal notes",             icon:"file-lines",     route:"/notepad",                permission:null,                   iconColor:"#7dd3fc" },
+const coreModules = [
+    { name:"Dashboard",     description:"Overview & analytics",   icon:"house",       route:"/dashboard",        permission:"dashboard.view", iconColor:"#60a5fa" },
+    { name:"Operations",    description:"Quotations & Invoices",  icon:"cubes",       route:"/quotations",       permissions:["quotation.view","invoice.view"], iconColor:"#fb923c" },
+    { name:"Registrations", description:"Clients, Agents & more", icon:"layer-group", route:"/clients",          permissions:["client.view","agent.view","office-staff.view","bd-company.view","foreign-company.view"], iconColor:"#a78bfa" },
+    { name:"Database",      description:"View-only records",      icon:"database",    route:"/database/clients", permissions:["client.view","agent.view","office-staff.view","bd-company.view","foreign-company.view"], iconColor:"#34d399" },
+    { name:"Accounts",      description:"Financial reports",      icon:"chart-line",  route:"/accounting",       permission:"accounting.view", iconColor:"#2dd4bf" },
 ];
 
-const visibleModules = computed(() =>
-    allModules.filter(m => {
-        if (m.adminOnly)   return isAdmin.value;
-        if (m.permissions) return hasAnyPermission(m.permissions);
-        return hasPermission(m.permission);
-    })
-);
+const portalModules = [
+    { name:"Portals", description:"Create & manage agent portals", icon:"user-shield", route:"/portals", adminOrPermissions:["agent.update"], iconColor:"#818cf8" },
+];
+
+const serviceModules = [
+    { name:"Airline Tickets", description:"Flight ticket management", icon:"plane-departure",   route:"/airline-tickets",   permission:null, iconColor:"#38bdf8" },
+    { name:"Visa Processing", description:"Visa applications",       icon:"passport",           route:"/visas",              permission:null, iconColor:"#a78bfa" },
+    { name:"Hotel Booking",   description:"Hotels & stays",           icon:"hotel",              route:"/hotel-bookings",     permission:null, iconColor:"#2dd4bf" },
+    { name:"Transport",       description:"Transfers & vehicles",     icon:"van-shuttle",        route:"/transport-bookings", permission:null, iconColor:"#fbbf24" },
+    { name:"Tour Packages",   description:"Packages & itineraries",   icon:"umbrella-beach",     route:"/tour-packages",      permission:null, iconColor:"#fb7185" },
+    { name:"Others",          description:"Other services",           icon:"screwdriver-wrench", route:"/other-services",      permission:null, iconColor:"#818cf8" },
+];
+
+const utilityModules = [
+    { name:"Reports",    description:"Business reports",     icon:"chart-bar",   route:"/reports/refund-report", permissions:["reports.view","reports.*","accounting.view","invoice.view","client.view"], iconColor:"#fb7185" },
+    { name:"ACL",        description:"Users & Roles",        icon:"user-shield", route:"/users",                  adminOnly:true, iconColor:"#818cf8" },
+    ...portalModules,
+    { name:"Settings",   description:"System configuration", icon:"gear",        route:"/settings",               permission:"settings.view", iconColor:"#fbbf24" },
+    { name:"My Notepad", description:"Personal notes",        icon:"file-lines",  route:"/notepad",                permission:null, iconColor:"#7dd3fc" },
+];
+
+const canViewModule = (module) => {
+    if (module.adminOnly) return isAdmin.value;
+    if (module.adminOrPermissions) return isAdmin.value || hasAnyPermission(module.adminOrPermissions);
+    if (module.permissions) return hasAnyPermission(module.permissions);
+    return hasPermission(module.permission);
+};
+
+const visibleGroups = computed(() => [
+    { key:"core", title:null, modules:coreModules },
+    { key:"services", title:null, modules:[...serviceModules, ...utilityModules] },
+].map(group => ({
+    ...group,
+    modules: group.modules.filter(canViewModule),
+})).filter(group => group.modules.length));
 
 const navigate = (r) => router.visit(r);
 const logout   = () => router.post(route("logout"));

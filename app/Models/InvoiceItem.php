@@ -4,13 +4,17 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\MorphTo;
 
 class InvoiceItem extends Model
 {
     protected $fillable = [
         'invoice_id',
         'sl',
+        'source_type',
+        'source_id',
         'service_description',
+        'subcategory',
         'quantity',
         'unit_price',
         'discount_type',
@@ -30,6 +34,12 @@ class InvoiceItem extends Model
         'vat_amount' => 'decimal:2',
         'line_total' => 'decimal:2',
     ];
+
+    /** The booking this line bills, when it came from one. */
+    public function source(): MorphTo
+    {
+        return $this->morphTo();
+    }
 
     public function invoice(): BelongsTo
     {

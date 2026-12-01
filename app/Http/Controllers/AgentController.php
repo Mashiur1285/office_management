@@ -10,6 +10,15 @@ use Barryvdh\DomPDF\Facade\Pdf;
 
 class AgentController extends Controller
 {
+    private const SERVICES = [
+        'Air Ticket',
+        'Visa Processing',
+        'Hotel Booking',
+        'Transport',
+        'Tour Packages',
+        'Others',
+    ];
+
     /**
      * Lightweight agent creation used by the inline "+" button on other forms (e.g. quotations).
      */
@@ -105,10 +114,8 @@ class AgentController extends Controller
 
     public function create()
     {
-        $services = ['Visa Processing', 'Medical', 'Job Offer Letter', 'Other'];
-
         return Inertia::render('Agents/Create', [
-            'services' => $services,
+            'services' => self::SERVICES,
             'agent' => null,
             'mode' => 'create',
         ]);
@@ -116,10 +123,8 @@ class AgentController extends Controller
 
     public function edit(Agent $agent)
     {
-        $services = ['Visa Processing', 'Medical', 'Job Offer Letter', 'Other'];
-
         return Inertia::render('Agents/Create', [
-            'services' => $services,
+            'services' => self::SERVICES,
             'agent' => $agent->only([
                 'id',
                 'name',

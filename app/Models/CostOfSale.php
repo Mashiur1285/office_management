@@ -9,6 +9,8 @@ class CostOfSale extends Model
     protected $fillable = [
         'accounting_period_id',
         'client_id',
+        'source_type',
+        'source_id',
         'category',
         'subcategory',
         'description',

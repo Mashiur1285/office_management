@@ -59,7 +59,7 @@ class StoreClientRequest extends FormRequest
             'partial_paid_amount' => ['nullable', 'numeric', 'min:0', function ($attribute, $value, $fail) {
                 $totalFee = $this->input('total_fee');
                 if ($totalFee !== null && $totalFee !== '' && $value !== null && (float) $value > (float) $totalFee) {
-                    $fail('Paid amount cannot exceed the current fee (৳' . number_format((float) $totalFee, 2) . ').');
+                    $fail('Paid amount cannot exceed the current fee (' . number_format((float) $totalFee, 2) . ').');
                 }
             }],
             'partial_payment_date' => ['nullable', 'date'],

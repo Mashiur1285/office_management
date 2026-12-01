@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Monthly tax summary with payments and balance</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                    <option v-for="p in periods" :key="p.id" :value="p.id" :selected="periods.length > 0 && p.id === periods[0].id">
-                        {{ p.name }} ({{ p.type }})
-                    </option>
-                </select>
-                <a :href="route('accounting.tax-report.report')" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                <AccountingDateFilter :periods="periods" :date-range="dateRange" mode="all" />
+                <a :href="route('accounting.tax-report.report', { start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                     <i class="fa-solid fa-file-excel text-blue-600"></i>
                     Excel
                 </a>
-                <a :href="route('accounting.tax-report.report', { type: 'pdf' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                <a :href="route('accounting.tax-report.report', { type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                     <i class="fa-solid fa-file-pdf text-red-600"></i>
                     PDF
                 </a>
@@ -83,13 +79,13 @@
                                     {{ formatDate(period.start_date) }} - {{ formatDate(period.end_date) }}
                                 </td>
                                 <td class="px-6 py-4 font-bold text-right text-gray-900">
-                                    {{ money(period.total_tax) }}
+                                    <span class="amount-text">{{ money(period.total_tax) }}</span>
                                 </td>
                                 <td class="px-6 py-4 font-bold text-right text-[#1d4ed8]">
-                                    {{ money(period.total_payments) }}
+                                    <span class="amount-text">{{ money(period.total_payments) }}</span>
                                 </td>
                                 <td class="px-6 py-4 font-bold text-right" :class="period.balance > 0 ? 'text-orange-600' : 'text-gray-400'">
-                                    {{ money(period.balance) }}
+                                    <span class="amount-text">{{ money(period.balance) }}</span>
                                 </td>
                                 <td class="px-6 py-4 text-center">
                                     <span :class="['px-3 py-1 text-[11px] font-bold rounded-md uppercase tracking-wider',
@@ -129,7 +125,7 @@
                                             <tbody class="divide-y divide-gray-50">
                                                 <tr v-for="payment in getFilteredPayments(period)" :key="payment.id" class="hover:bg-gray-50 transition-colors">
                                                     <td class="px-4 py-3 font-medium text-gray-700">{{ formatDate(payment.payment_date) }}</td>
-                                                    <td class="px-4 py-3 font-bold text-[#1d4ed8]">{{ money(payment.payment_amount) }}</td>
+                                                    <td class="amount-text px-4 py-3 font-bold text-[#1d4ed8]">{{ money(payment.payment_amount) }}</td>
                                                     <td class="px-4 py-3 font-mono text-xs text-gray-600 font-semibold bg-gray-50 rounded px-1.5 py-0.5 inline-block mt-2">{{ payment.chalan_number || '—' }}</td>
                                                     <td class="px-4 py-3 text-gray-500">{{ payment.notes || '—' }}</td>
                                                     <td class="px-4 py-3 text-center">
@@ -175,16 +171,16 @@
         <div class="grid grid-cols-1 md:grid-cols-3 gap-6 pb-8">
             <div class="bg-white rounded-[20px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6 flex flex-col justify-center">
                 <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Tax (All Periods)</div>
-                <div class="text-[32px] font-bold text-gray-900">{{ money(totalAllTax) }}</div>
+                <div class="amount-text text-[32px] font-bold text-gray-900">{{ money(totalAllTax) }}</div>
             </div>
             <div class="bg-white rounded-[20px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6 flex flex-col justify-center">
                 <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Payments (All Periods)</div>
-                <div class="text-[32px] font-bold text-[#1d4ed8]">{{ money(totalAllPayments) }}</div>
+                <div class="amount-text text-[32px] font-bold text-[#1d4ed8]">{{ money(totalAllPayments) }}</div>
             </div>
-            <div :class="['rounded-[20px] shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-gray-100 p-6 flex flex-col justify-center transform scale-105', totalBalance > 0 ? 'bg-orange-50 border-orange-200' : 'bg-[#1d4ed8] text-white']">
-                <div :class="['text-[12px] uppercase tracking-wider font-bold mb-2', totalBalance > 0 ? 'text-gray-500' : 'text-blue-100/90']">Outstanding Balance</div>
-                <div :class="['text-[36px] font-bold leading-none', totalBalance > 0 ? 'text-orange-600' : 'text-white']">
-                    {{ money(totalBalance) }}
+            <div :class="['rounded-[20px] shadow-[0_4px_12px_rgba(0,0,0,0.05)] border border-gray-100 p-6 flex flex-col justify-center transform scale-105', totalBalance > 0 ? 'bg-orange-50 border-orange-200' : 'bg-blue-50 border-blue-200 text-gray-900']">
+                <div :class="['text-[12px] uppercase tracking-wider font-bold mb-2', totalBalance > 0 ? 'text-gray-500' : 'text-blue-700']">Outstanding Balance</div>
+                <div :class="['text-[36px] font-bold leading-none', totalBalance > 0 ? 'text-orange-600' : 'text-gray-900']">
+                    <span class="amount-text">{{ money(totalBalance) }}</span>
                 </div>
             </div>
         </div>
@@ -194,17 +190,19 @@
 <script setup>
 import { computed, ref } from 'vue';
 import { Head, Link } from '@inertiajs/vue3';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     periods: Array,
+    dateRange: Object,
 });
 
 const expandedPeriods = ref([]);
 const searchTerm = ref('');
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const formatDate = (dateString) => {

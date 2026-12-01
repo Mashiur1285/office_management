@@ -2,41 +2,30 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
 use App\Models\AccountingPeriod;
 use App\Models\Client;
 use App\Models\TaxEntry;
 use App\Models\TaxPayment;
+use App\Services\AccountingPeriodGuard;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Inertia\Inertia;
 use Barryvdh\DomPDF\Facade\Pdf;
 
-class TaxSummaryController extends Controller
+class TaxSummaryController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $periodIds = $selection['periodIds'];
 
-        if (!$period) {
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        $entries = TaxEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(TaxEntry::query(), $selection)
             ->orderBy('tax_type', 'asc')
             ->orderBy('created_at', 'desc')
             ->get();
 
-        $periods = AccountingPeriod::latest()->get();
+        $periods = $selection['periods'];
 
         $taxByType = [
             'current' => (float) $entries->where('tax_type', 'current')->sum('amount'),
@@ -44,17 +33,31 @@ class TaxSummaryController extends Controller
         ];
 
         $totalTax = (float) $entries->sum('amount');
-        $totalTaxPayments = (float) $period->total_tax_payments;
-        $taxBalance = (float) $period->tax_balance;
-
-        $payments = $period->taxPayments()->latest()->get();
+        $payments = $this->filterBySelection(TaxPayment::query(), $selection, 'payment_date')
+            ->with('client:id,name')
+            ->latest()
+            ->get();
+        $totalTaxPayments = (float) $payments->sum('payment_amount');
+        $taxBalance = $totalTax - $totalTaxPayments;
         $paymentsByClient = $payments->groupBy('client_id');
 
-        $clientsWithTax = Client::whereHas('taxEntries', function ($query) use ($period) {
-            $query->where('accounting_period_id', $period->id);
+        $clientsWithTax = Client::whereHas('taxEntries', function ($query) use ($periodIds, $selection) {
+            $query->whereIn('accounting_period_id', $periodIds);
+            if ($selection['isCustom']) {
+                $query->whereBetween('tax_entries.created_at', [
+                    $selection['startDate']->copy()->startOfDay(),
+                    $selection['endDate']->copy()->endOfDay(),
+                ]);
+            }
         })
-        ->with(['taxEntries' => function ($query) use ($period) {
-            $query->where('accounting_period_id', $period->id);
+        ->with(['taxEntries' => function ($query) use ($periodIds, $selection) {
+            $query->whereIn('accounting_period_id', $periodIds);
+            if ($selection['isCustom']) {
+                $query->whereBetween('tax_entries.created_at', [
+                    $selection['startDate']->copy()->startOfDay(),
+                    $selection['endDate']->copy()->endOfDay(),
+                ]);
+            }
         }])
         ->get()
         ->map(function ($client) use ($paymentsByClient) {
@@ -77,18 +80,9 @@ class TaxSummaryController extends Controller
         });
 
         return Inertia::render('Accounting/TaxSummary/Index', [
-            'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-            ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'period' => $this->periodPayload($selection),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'taxByType' => $taxByType,
             'totalTax' => $totalTax,
             'taxPayments' => $payments->map(fn($payment) => [
@@ -110,6 +104,8 @@ class TaxSummaryController extends Controller
 
     public function storePayment(Request $request, AccountingPeriod $period)
     {
+        app(AccountingPeriodGuard::class)->assertOpen($period->id);
+
         $validated = $request->validate([
             'payment_type' => 'required|in:bulk,individual',
             'client_id' => 'nullable|exists:clients,id',
@@ -177,7 +173,7 @@ class TaxSummaryController extends Controller
                 $totalPaymentAmount += $orgUnpaid;
             }
 
-            return redirect()->back()->with('success', 'Bulk tax payment recorded successfully. Total: ৳' . number_format($totalPaymentAmount, 2));
+            return redirect()->back()->with('success', 'Bulk tax payment recorded successfully. Total: ' . number_format($totalPaymentAmount, 2));
         }
 
         if ($validated['payment_type'] === 'individual') {
@@ -195,7 +191,7 @@ class TaxSummaryController extends Controller
 
             if (($validated['payment_amount'] ?? 0) > $unpaidTax) {
                 return redirect()->back()->withErrors([
-                    'payment_amount' => 'Payment amount cannot exceed unpaid tax. Unpaid tax: ৳' . number_format($unpaidTax, 2)
+                    'payment_amount' => 'Payment amount cannot exceed unpaid tax. Unpaid tax: ' . number_format($unpaidTax, 2)
                 ])->withInput();
             }
 
@@ -213,6 +209,8 @@ class TaxSummaryController extends Controller
 
     public function deletePayment(TaxPayment $payment)
     {
+        app(AccountingPeriodGuard::class)->assertOpen((int) $payment->accounting_period_id);
+
         $isBulkPayment = TaxPayment::where('accounting_period_id', $payment->accounting_period_id)
             ->where('chalan_number', $payment->chalan_number)
             ->where('payment_type', 'bulk')
@@ -245,12 +243,11 @@ class TaxSummaryController extends Controller
 
     public function report(Request $request)
     {
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $period = $selection['period'];
+        $periodIds = $selection['periodIds'];
 
-        $entries = TaxEntry::where('accounting_period_id', $period->id)
+        $entries = $this->filterBySelection(TaxEntry::query(), $selection)
             ->orderBy('tax_type', 'asc')
             ->orderBy('created_at', 'desc')
             ->get();
@@ -261,8 +258,9 @@ class TaxSummaryController extends Controller
         ];
 
         $totalTax = (float) $entries->sum('amount');
-        $totalTaxPayments = (float) $period->total_tax_payments;
-        $taxBalance = (float) $period->tax_balance;
+        $payments = $this->filterBySelection(TaxPayment::query(), $selection, 'payment_date')->latest()->get();
+        $totalTaxPayments = (float) $payments->sum('payment_amount');
+        $taxBalance = $totalTax - $totalTaxPayments;
 
         if ($request->query('type') === 'pdf') {
             $fileName = "tax-summary-report-" . now()->format('Y-m-d') . '.pdf';
@@ -273,7 +271,7 @@ class TaxSummaryController extends Controller
                 'totalTax' => $totalTax,
                 'totalTaxPayments' => $totalTaxPayments,
                 'taxBalance' => $taxBalance,
-                'payments' => $period->taxPayments()->latest()->get(),
+                'payments' => $payments,
                 'entries' => $entries,
             ])->download($fileName);
         }
@@ -295,7 +293,7 @@ class TaxSummaryController extends Controller
 
         fputcsv($handle, ['Tax Payment History']);
         fputcsv($handle, ['Date', 'Amount', 'Chalan Number', 'Notes']);
-        foreach ($period->taxPayments as $payment) {
+        foreach ($payments as $payment) {
             fputcsv($handle, [
                 $payment->payment_date->format('Y-m-d'),
                 $payment->payment_amount,

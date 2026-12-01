@@ -2,99 +2,89 @@
 
 namespace App\Http\Controllers\Accounting;
 
-use App\Http\Controllers\Controller;
-use App\Models\AccountingPeriod;
+use App\Models\CostOfSale;
+use App\Models\IncomeEntry;
+use App\Models\NonOperatingEntry;
+use App\Models\OperatingExpense;
+use App\Models\TaxEntry;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 
-class AccountingDashboardController extends Controller
+class AccountingDashboardController extends AccountingController
 {
-    public function index()
+    public function index(Request $request)
     {
-        // Get the current active period or latest period
-        $period = AccountingPeriod::where('status', 'active')
-            ->orWhere('status', 'draft')
-            ->latest()
-            ->first();
+        $selection = $this->accountingPeriodSelection($request);
+        $periods = $selection['periods'];
 
-        if (!$period) {
-            // Create a default period if none exists
-            $period = AccountingPeriod::create([
-                'name' => now()->format('F Y'),
-                'type' => 'monthly',
-                'start_date' => now()->startOfMonth(),
-                'end_date' => now()->endOfMonth(),
-                'status' => 'draft',
-            ]);
-        }
-
-        $period->load([
-            'incomeEntries',
-            'costOfSales',
-            'operatingExpenses',
-            'nonOperatingEntries',
-            'taxEntries',
-        ]);
-
-        // Get all periods for selector
-        $periods = AccountingPeriod::latest()->get();
+        $incomeEntries = $this->filterBySelection(IncomeEntry::query(), $selection)->get();
+        $costOfSales = $this->filterBySelection(CostOfSale::query(), $selection)->get();
+        $operatingExpenses = $this->filterBySelection(OperatingExpense::query(), $selection)->get();
+        $nonOperatingEntries = $this->filterBySelection(NonOperatingEntry::query(), $selection)->get();
+        $taxEntries = $this->filterBySelection(TaxEntry::query(), $selection)->get();
 
         // Income breakdown by category
         $incomeBreakdown = [
-            'travel_tourism' => $period->incomeEntries()->where('category', 'travel_tourism')->sum('amount'),
-            'manpower_exporting' => $period->incomeEntries()->where('category', 'manpower_exporting')->sum('amount'),
-            'student_package' => $period->incomeEntries()->where('category', 'student_package')->sum('amount'),
-            'other_income' => $period->incomeEntries()->where('category', 'other_income')->sum('amount'),
+            'travel_tourism' => $incomeEntries->where('category', 'travel_tourism')->sum('amount'),
+            'manpower_exporting' => $incomeEntries->where('category', 'manpower_exporting')->sum('amount'),
+            'student_package' => $incomeEntries->where('category', 'student_package')->sum('amount'),
+            'other_income' => $incomeEntries->where('category', 'other_income')->sum('amount'),
         ];
 
         // Expense breakdown (Operating Expenses by category)
         $expenseBreakdown = [
-            'employee_manpower' => $period->operatingExpenses()->where('category', 'employee_manpower')->sum('amount'),
-            'administrative' => $period->operatingExpenses()->where('category', 'administrative')->sum('amount'),
-            'selling_marketing' => $period->operatingExpenses()->where('category', 'selling_marketing')->sum('amount'),
-            'general' => $period->operatingExpenses()->where('category', 'general')->sum('amount'),
+            'employee_manpower' => $operatingExpenses->where('category', 'employee_manpower')->sum('amount'),
+            'administrative' => $operatingExpenses->where('category', 'administrative')->sum('amount'),
+            'selling_marketing' => $operatingExpenses->where('category', 'selling_marketing')->sum('amount'),
+            'general' => $operatingExpenses->where('category', 'general')->sum('amount'),
         ];
 
-        $totalOperatingExpensesWithVatTax = $period->total_operating_expenses
-            + $period->total_operating_expenses_vat
-            + $period->total_operating_expenses_tax;
+        $totalIncome = $incomeEntries->sum('amount');
+        $totalVat = $incomeEntries->sum('vat_amount');
+        $totalCostOfSales = $costOfSales->sum('amount');
+        $totalOperatingExpenses = $operatingExpenses->sum('amount');
+        $totalOperatingExpensesVat = $operatingExpenses->sum('vat_amount');
+        $totalOperatingExpensesTax = $operatingExpenses->sum('tax_amount');
+        $totalOperatingExpensesWithVatTax = $totalOperatingExpenses + $totalOperatingExpensesVat + $totalOperatingExpensesTax;
+        $grossProfit = $totalIncome - $totalCostOfSales;
+        $operatingProfit = $grossProfit - $totalOperatingExpensesWithVatTax;
+        $nonOperatingIncome = $nonOperatingEntries->where('type', 'income')->sum('amount');
+        $nonOperatingExpenses = $nonOperatingEntries
+            ->where('type', 'expense')
+            ->sum(fn ($entry) => (float) $entry->amount + (float) $entry->tax_amount);
+        $netNonOperating = $nonOperatingIncome - $nonOperatingExpenses;
+        $netProfitBeforeTax = $operatingProfit + $netNonOperating;
+        $totalTax = $taxEntries->sum('amount');
+        $netProfitAfterTax = $netProfitBeforeTax - $totalTax;
 
         // P&L Overview for pie chart
         $plOverview = [
-            'revenue' => (float) $period->total_income,
-            'cost_of_sales' => (float) $period->total_cost_of_sales,
+            'revenue' => (float) $totalIncome,
+            'cost_of_sales' => (float) $totalCostOfSales,
             'operating_expenses' => (float) $totalOperatingExpensesWithVatTax,
-            'tax' => (float) $period->total_tax,
-            'net_profit' => (float) $period->net_profit_after_tax,
+            'tax' => (float) $totalTax,
+            'net_profit' => (float) $netProfitAfterTax,
         ];
 
         return Inertia::render('Accounting/Dashboard', [
             'period' => [
-                'id' => $period->id,
-                'name' => $period->name,
-                'type' => $period->type,
-                'status' => $period->status,
-                'start_date' => $period->start_date->format('Y-m-d'),
-                'end_date' => $period->end_date->format('Y-m-d'),
-                'total_income' => (float) $period->total_income,
-                'total_vat' => (float) $period->total_vat,
-                'total_cost_of_sales' => (float) $period->total_cost_of_sales,
-                'gross_profit' => (float) $period->gross_profit,
-                'total_operating_expenses' => (float) $period->total_operating_expenses,
+                ...$this->periodPayload($selection),
+                'total_income' => (float) $totalIncome,
+                'total_vat' => (float) $totalVat,
+                'total_cost_of_sales' => (float) $totalCostOfSales,
+                'gross_profit' => (float) $grossProfit,
+                'total_operating_expenses' => (float) $totalOperatingExpenses,
                 'total_operating_expenses_total' => (float) $totalOperatingExpensesWithVatTax,
-                'operating_profit' => (float) $period->operating_profit,
-                'non_operating_income' => (float) $period->non_operating_income,
-                'non_operating_expenses' => (float) $period->non_operating_expenses,
-                'net_non_operating' => (float) $period->net_non_operating,
-                'net_profit_before_tax' => (float) $period->net_profit_before_tax,
-                'total_tax' => (float) $period->total_tax,
-                'net_profit_after_tax' => (float) $period->net_profit_after_tax,
+                'operating_profit' => (float) $operatingProfit,
+                'non_operating_income' => (float) $nonOperatingIncome,
+                'non_operating_expenses' => (float) $nonOperatingExpenses,
+                'net_non_operating' => (float) $netNonOperating,
+                'net_profit_before_tax' => (float) $netProfitBeforeTax,
+                'total_tax' => (float) $totalTax,
+                'net_profit_after_tax' => (float) $netProfitAfterTax,
             ],
-            'periods' => $periods->map(fn($p) => [
-                'id' => $p->id,
-                'name' => $p->name,
-                'type' => $p->type,
-                'status' => $p->status,
-            ]),
+            'periods' => $this->periodsPayload($periods),
+            'dateRange' => $selection['dateRange'],
             'incomeBreakdown' => [
                 'travel_tourism' => (float) $incomeBreakdown['travel_tourism'],
                 'manpower_exporting' => (float) $incomeBreakdown['manpower_exporting'],

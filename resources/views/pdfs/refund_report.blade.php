@@ -48,7 +48,7 @@
             font-weight: 600;
         }
         .amount {
-            color: #be123c;
+            color: #111827;
             font-weight: 600;
         }
         .badge {
@@ -120,7 +120,7 @@
 
     <div class="summary-box">
         <div class="summary-title">Total Refund Amount</div>
-        <div class="summary-value">৳{{ number_format($totalRefund, 2) }}</div>
+        <div class="summary-value">{{ number_format($totalRefund, 2) }}</div>
         <div class="summary-count">{{ count($refunds) }} refund{{ count($refunds) !== 1 ? 's' : '' }} recorded</div>
     </div>
 
@@ -173,7 +173,7 @@
                         </span>
                     </td>
                     <td>{{ $refund->agent?->name ?? '-' }}</td>
-                    <td class="text-right amount">৳{{ number_format($refund->amount, 2) }}</td>
+                    <td class="text-right amount">{{ number_format($refund->amount, 2) }}</td>
                     <td>{{ $refund->payment_method ?? '-' }}</td>
                     <td>{{ $refund->notes ?? '-' }}</td>
                     <td>{{ $refund->creator?->name ?? '-' }}</td>
@@ -188,7 +188,7 @@
             <tfoot>
                 <tr>
                     <td colspan="5" class="text-right font-bold">Total:</td>
-                    <td class="text-right amount">৳{{ number_format($totalRefund, 2) }}</td>
+                    <td class="text-right amount">{{ number_format($totalRefund, 2) }}</td>
                     <td colspan="3"></td>
                 </tr>
             </tfoot>

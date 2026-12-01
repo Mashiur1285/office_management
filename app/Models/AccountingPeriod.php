@@ -20,6 +20,12 @@ class AccountingPeriod extends Model
         'end_date' => 'date',
     ];
 
+    /** Closed books do not change: no entry may be added, edited or removed. */
+    public function isClosed(): bool
+    {
+        return $this->status === 'closed';
+    }
+
     public function incomeEntries()
     {
         return $this->hasMany(IncomeEntry::class);

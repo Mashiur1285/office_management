@@ -75,20 +75,37 @@
                         </tr>
                     </thead>
                     <tbody class="divide-y divide-gray-100">
-                        <tr v-for="invoice in invoices" :key="invoice.id" class="hover:bg-gray-50">
+                        <tr v-for="invoice in invoices" :key="invoice.id" class="hover:bg-gray-50" @click="closeActionMenu">
                             <td class="px-4 py-3 font-semibold text-gray-900 whitespace-nowrap">{{ invoice.invoice_no }}</td>
                             <td class="px-4 py-3 text-gray-600 whitespace-nowrap">{{ invoice.invoice_date }}</td>
                             <td class="px-4 py-3 text-gray-700">{{ invoice.client_name }}</td>
                             <td class="px-4 py-3 text-gray-600">{{ formatService(invoice.service_category, invoice.service_type) }}</td>
-                            <td class="px-4 py-3 text-right text-gray-900">{{ money(invoice.total_amount) }}</td>
-                            <td class="px-4 py-3 text-right text-blue-700">{{ money(invoice.paid_amount) }}</td>
-                            <td class="px-4 py-3 text-right text-orange-700">{{ money(invoice.due_amount) }}</td>
-                            <td class="px-4 py-3 text-center">
-                                <span :class="statusClass(invoice.payment_status)" class="px-2 py-1 text-xs font-semibold rounded-full capitalize">
-                                    {{ invoice.payment_status }}
-                                </span>
+                            <td class="px-4 py-3 text-right text-gray-900">
+                                <span class="amount-text">{{ money(invoice.total_amount) }}</span>
                             </td>
-                        <td class="px-4 py-3 text-right">
+                            <td class="amount-text px-4 py-3 text-right text-blue-700">{{ money(invoice.paid_amount) }}</td>
+                            <td class="amount-text px-4 py-3 text-right text-orange-700">{{ money(invoice.due_amount) }}</td>
+                            <td class="px-4 py-3 text-center">
+                                <div class="flex flex-wrap items-center justify-center gap-1.5">
+                                    <!-- A fully credited invoice owes nothing, so "Unpaid" beside
+                                         "Refunded" would only confuse; the refund badge says it all. -->
+                                    <span
+                                        v-if="refundStatus(invoice) !== 'Refunded'"
+                                        :class="statusClass(invoice.payment_status)"
+                                        class="px-2 py-1 text-xs font-semibold rounded-full capitalize"
+                                    >
+                                        {{ invoice.payment_status }}
+                                    </span>
+                                    <span
+                                        v-if="refundStatus(invoice)"
+                                        :class="refundStatus(invoice) === 'Refunded' ? 'bg-rose-100 text-rose-800' : 'bg-amber-100 text-amber-800'"
+                                        class="px-2 py-1 text-xs font-semibold rounded-full"
+                                    >
+                                        {{ refundStatus(invoice) }}
+                                    </span>
+                                </div>
+                            </td>
+                        <td class="px-4 py-3 text-right" @click.stop>
                             <div class="flex items-center justify-end gap-2">
                                 <IconButton
                                     v-if="canEdit"
@@ -103,14 +120,18 @@
                                     tooltip="View invoice"
                                     @click="router.visit(route('invoices.show', invoice.id))"
                                 />
-                                <a
-                                    v-if="invoice.pdf_path"
-                                    :href="route('invoices.download', invoice.id)"
-                                    class="inline-flex h-8 w-8 items-center justify-center rounded-lg transition duration-200 bg-gray-100 text-gray-600 hover:bg-gray-200"
-                                    title="Download PDF"
-                                >
-                                    <font-awesome-icon icon="download" class="text-sm" />
-                                </a>
+                                <div class="relative">
+                                    <button
+                                        type="button"
+                                        data-invoice-action-trigger
+                                        class="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-gray-100 text-gray-600 transition duration-200 hover:bg-gray-200"
+                                        title="More invoice actions"
+                                        aria-label="More invoice actions"
+                                        @click="toggleActionMenu(invoice.id, $event)"
+                                    >
+                                        <span aria-hidden="true" class="text-lg leading-none">⋮</span>
+                                    </button>
+                                </div>
                             </div>
                         </td>
                         </tr>
@@ -123,12 +144,50 @@
                 </table>
             </div>
         </div>
+
+        <Teleport to="body">
+            <div
+                v-if="actionMenuId && selectedInvoice"
+                :style="actionMenuStyle"
+                data-invoice-action-menu
+                class="fixed z-[100] min-w-48 overflow-hidden rounded-xl border border-gray-200 bg-white py-1 text-left shadow-xl"
+                role="menu"
+                @click.stop
+            >
+                <Link
+                    v-if="canEdit && canRefund(selectedInvoice)"
+                    :href="route('invoices.refund', selectedInvoice.id)"
+                    class="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    @click="closeActionMenu"
+                >
+                    <font-awesome-icon icon="hand-holding-dollar" class="w-3.5 text-rose-600" />
+                    Refund
+                </Link>
+                <a
+                    :href="route('invoices.receipt', selectedInvoice.id)"
+                    target="_blank"
+                    class="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    @click="closeActionMenu"
+                >
+                    <font-awesome-icon icon="receipt" class="w-3.5 text-emerald-600" />
+                    Money receipt
+                </a>
+                <a
+                    :href="route('invoices.download', selectedInvoice.id)"
+                    class="flex items-center gap-2 px-3 py-2 text-xs font-semibold text-gray-700 hover:bg-gray-50"
+                    @click="closeActionMenu"
+                >
+                    <font-awesome-icon icon="download" class="w-3.5 text-gray-600" />
+                    Download PDF
+                </a>
+            </div>
+        </Teleport>
     </div>
 </template>
 
 <script setup>
 import { Head, Link, usePage, router } from '@inertiajs/vue3';
-import { computed, ref, watch } from 'vue';
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import IconButton from '@/Components/Buttons/IconButton.vue';
 
 const props = defineProps({
@@ -149,6 +208,71 @@ const canEdit = computed(() => {
 
 
 const searchQuery = ref(props.filters?.search || '');
+const actionMenuId = ref(null);
+const actionMenuStyle = ref({});
+
+const selectedInvoice = computed(() => {
+    return (props.invoices || []).find((invoice) => String(invoice.id) === String(actionMenuId.value)) || null;
+});
+
+const canRefund = (invoice) => {
+    if (!invoice) return false;
+
+    return Number(invoice.total_amount || 0) > Number(invoice.credited_amount || 0);
+};
+
+const toggleActionMenu = (invoiceId, event) => {
+    if (actionMenuId.value === invoiceId) {
+        closeActionMenu();
+        return;
+    }
+
+    const trigger = event?.currentTarget;
+    const invoice = (props.invoices || []).find((item) => String(item.id) === String(invoiceId));
+
+    if (trigger) {
+        const rect = trigger.getBoundingClientRect();
+        const menuHeight = canRefund(invoice) ? 136 : 96;
+        const viewportPadding = 8;
+        const opensUp = rect.bottom + menuHeight + viewportPadding > window.innerHeight;
+
+        actionMenuStyle.value = {
+            position: 'fixed',
+            right: `${Math.max(viewportPadding, window.innerWidth - rect.right)}px`,
+            ...(opensUp
+                ? { bottom: `${Math.max(viewportPadding, window.innerHeight - rect.top + viewportPadding)}px` }
+                : { top: `${rect.bottom + viewportPadding}px` }),
+        };
+    }
+
+    actionMenuId.value = invoiceId;
+};
+
+const closeActionMenu = () => {
+    actionMenuId.value = null;
+    actionMenuStyle.value = {};
+};
+
+const handleActionMenuOutsidePointer = (event) => {
+    if (!(event.target instanceof Element)) return;
+
+    if (
+        event.target.closest('[data-invoice-action-trigger]')
+        || event.target.closest('[data-invoice-action-menu]')
+    ) {
+        return;
+    }
+
+    closeActionMenu();
+};
+
+onMounted(() => {
+    document.addEventListener('pointerdown', handleActionMenuOutsidePointer);
+});
+
+onBeforeUnmount(() => {
+    document.removeEventListener('pointerdown', handleActionMenuOutsidePointer);
+});
 
 // Debounce search to avoid too many requests
 let searchTimeout = null;
@@ -170,14 +294,23 @@ watch(searchQuery, (value) => {
 
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 };
 
 const statusClass = (status) => {
     if (status === 'paid') return 'bg-blue-100 text-blue-800';
     if (status === 'partial') return 'bg-yellow-100 text-yellow-800';
     return 'bg-orange-100 text-orange-800';
+};
+
+const refundStatus = (invoice) => {
+    const credited = Number(invoice.credited_amount || 0);
+    const total = Number(invoice.total_amount || 0);
+
+    if (credited <= 0) return null;
+
+    return credited >= total ? 'Refunded' : 'Partial Refund';
 };
 
 const formatService = (category, type) => {

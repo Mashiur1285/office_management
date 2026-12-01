@@ -147,6 +147,17 @@
                 >
                     {{ stage.label }}
                 </button>
+                <select
+                    v-model="selectedSource"
+                    class="rounded-full border border-gray-200 bg-white px-3 py-2 text-[13px] font-bold text-gray-600 outline-none focus:ring-0 hover:bg-gray-50"
+                    title="Where the client record came from"
+                >
+                    <option value="all">All sources</option>
+                    <option value="manual">Added manually</option>
+                    <option v-for="(meta, value) in SOURCES" :key="value" :value="value">
+                        From {{ meta.label.toLowerCase() }}
+                    </option>
+                </select>
             </div>
         </div>
 
@@ -185,7 +196,17 @@
                                         <div class="absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full bg-blue-500 border-2 border-white"></div>
                                     </div>
                                     <div class="flex flex-col">
-                                        <span class="font-bold text-gray-900 text-[14px]">{{ client.name }}</span>
+                                        <div class="flex items-center gap-2">
+                                            <span class="font-bold text-gray-900 text-[14px]">{{ client.name }}</span>
+                                            <span
+                                                v-if="sourceMeta(client.source)"
+                                                class="inline-flex items-center gap-1 rounded-md border border-sky-100 bg-sky-50 px-1.5 py-0.5 text-[10px] font-bold text-sky-700 whitespace-nowrap"
+                                                :title="`Added automatically from a ${sourceMeta(client.source).label.toLowerCase()} booking`"
+                                            >
+                                                <font-awesome-icon :icon="sourceMeta(client.source).icon" class="w-2.5 h-2.5" />
+                                                {{ sourceMeta(client.source).label }}
+                                            </span>
+                                        </div>
                                         <span class="text-[12px] font-medium text-gray-400">{{ client.nid_number || client.mobile || 'No NID/Phone' }}</span>
                                     </div>
                                 </div>
@@ -208,14 +229,14 @@
                                 <span class="font-semibold text-gray-700">{{ client.mobile || "—" }}</span>
                             </td>
                             <td class="px-6 py-4">
-                                <div class="font-bold text-gray-900 text-[14px]">{{ money(client.total_fee) }}</div>
+                                <div class="amount-text font-bold text-gray-900 text-[14px]">{{ money(client.total_fee) }}</div>
                             </td>
                             <td class="px-6 py-4">
-                                <div class="font-bold text-gray-900 text-[14px]">{{ money(client.current_due) }}</div>
+                                <div class="amount-text font-bold text-gray-900 text-[14px]">{{ money(client.current_due) }}</div>
                             </td>
                             <td class="px-6 py-4">
                                 <div class="flex items-center gap-2">
-                                    <div class="font-bold text-gray-900 text-[14px]">{{ money(client.vat_unpaid) }}</div>
+                                    <div class="amount-text font-bold text-gray-900 text-[14px]">{{ money(client.vat_unpaid) }}</div>
                                     <div v-if="client.vat_paid" class="text-blue-500" title="VAT Paid">
                                         <font-awesome-icon icon="check-circle" class="w-4 h-4" />
                                     </div>
@@ -391,10 +412,22 @@ const flash = computed(() => usePage().props.flash || {});
 // Search and filter state
 const searchQuery = ref("");
 const selectedStage = ref("all");
+const selectedSource = ref(props.filters?.source || "all");
+
+// Clients created by a booking carry the module that made them.
+const SOURCES = {
+    air_ticket:    { label: "Air Ticket",    icon: "plane" },
+    visa:          { label: "Visa",          icon: "passport" },
+    hotel:         { label: "Hotel",         icon: "hotel" },
+    tour:          { label: "Tour",          icon: "umbrella-beach" },
+    other_service: { label: "Other Service", icon: "briefcase" },
+};
+
+const sourceMeta = (source) => SOURCES[source] ?? null;
 const perPage = ref(25);
 const currentPage = ref(1);
 
-watch([searchQuery, selectedStage, perPage], () => {
+watch([searchQuery, selectedStage, selectedSource, perPage], () => {
     currentPage.value = 1;
 });
 
@@ -429,6 +462,13 @@ const filteredClients = computed(() => {
     if (selectedStage.value !== "all") {
         result = result.filter(
             (client) => client.status_value === selectedStage.value
+        );
+    }
+
+    // Source filter — records created by hand vs. pulled in from an air ticket
+    if (selectedSource.value !== "all") {
+        result = result.filter(
+            (client) => (client.source || "manual") === selectedSource.value
         );
     }
 
@@ -478,7 +518,7 @@ const getBadgeStyles = (statusValue) => {
 const money = (value) => {
     if (value === null || value === undefined) return "—";
     return (
-        "৳" +
+        "" +
         new Intl.NumberFormat("en-BD", {
             minimumFractionDigits: 0,
             maximumFractionDigits: 0,

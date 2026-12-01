@@ -8,12 +8,8 @@
                 <p class="text-sm text-gray-500">Cost of Sales - {{ period.name }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="route('accounting.cost-of-sales.export', { category: category, type: 'excel' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.cost-of-sales.export', { category: category, type: 'excel', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
@@ -30,7 +26,7 @@
             <!-- Total Summary -->
             <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(30,91,67,0.1)] border-2 border-gray-100 p-6 flex items-center justify-between mb-6 transform transition-all hover:-translate-y-1 hover:shadow-lg">
                 <h2 class="text-[18px] uppercase tracking-wider font-bold text-gray-500">Total {{ categoryName }} Costs</h2>
-                <p class="text-[40px] font-bold text-[#1d4ed8] leading-none">{{ money(totalAmount) }}</p>
+                <p class="amount-text text-[40px] font-bold text-[#1d4ed8] leading-none">{{ money(totalAmount) }}</p>
             </div>
 
             <!-- Cost Breakdown Panel -->
@@ -48,7 +44,7 @@
                                 <span>{{ subcategory.name }}</span>
                             </button>
                             <div class="flex items-center gap-4">
-                                <span class="font-bold text-gray-900">{{ money(costBreakdown[subcategory.name] || 0) }}</span>
+                                <span class="amount-text font-bold text-gray-900">{{ money(costBreakdown[subcategory.name] || 0) }}</span>
                                 <button @click="quickAdd(subcategory.name)" class="w-7 h-7 rounded-full flex items-center justify-center text-[#1d4ed8] bg-[#1d4ed8]/5 hover:bg-[#1d4ed8]/10 transition-all" title="Quick Add">
                                     <i class="fa-solid fa-plus text-xs"></i>
                                 </button>
@@ -61,7 +57,7 @@
                 <div class="mt-4 pt-4 border-t border-gray-200 px-4">
                     <div class="flex justify-between items-center">
                         <span class="text-[11px] uppercase tracking-wider font-bold text-gray-500">Total {{ categoryName }}:</span>
-                        <span class="text-[20px] font-bold text-[#1d4ed8] pr-[44px]">{{ money(totalAmount) }}</span>
+                        <span class="amount-text text-[20px] font-bold text-[#1d4ed8] pr-[44px]">{{ money(totalAmount) }}</span>
                     </div>
                 </div>
             </div>
@@ -114,7 +110,7 @@
                                 </td>
                                 <td class="px-6 py-4 text-gray-600 max-w-[300px] truncate" :title="entry.description">{{ entry.description || "—" }}</td>
                                 <td class="px-6 py-4 text-right font-bold text-[#1d4ed8]">
-                                    {{ money(entry.amount) }}
+                                    <span class="amount-text">{{ money(entry.amount) }}</span>
                                 </td>
                                 <td class="px-6 py-4 text-gray-500">{{ entry.created_at }}</td>
                                 <td class="px-6 py-4 text-right border-l border-transparent group-hover:border-gray-100">
@@ -199,7 +195,7 @@
                         </div>
 
                         <div>
-                            <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Amount (৳) *</label>
+                            <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Amount () *</label>
                             <input
                                 v-model.number="form.amount"
                                 type="number"
@@ -249,12 +245,14 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Head, router, Link } from '@inertiajs/vue3';
 import IconButton from '@/Components/Buttons/IconButton.vue';
 import SubcategorySelector from '@/Components/SubcategorySelector.vue';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     category: String,
     categoryName: String,
     period: Object,
     periods: Array,
+    dateRange: Object,
     entries: Array,
     totalAmount: Number,
     costBreakdown: Object,
@@ -315,8 +313,8 @@ const filterActive = computed(() => {
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const filterBySubcategory = (subcategory) => {
@@ -351,6 +349,17 @@ const selectClient = (client) => {
     showClientDropdown.value = false;
 };
 
+// The server can refuse an entry for reasons this form has no field for — a
+// closed accounting period, for one — so show whatever it said rather than
+// leaving the dialog open with no explanation.
+const showErrors = (errors) => {
+    const messages = Object.values(errors).flat().filter(Boolean);
+
+    if (messages.length) {
+        alert(messages.join('\n'));
+    }
+};
+
 const submitForm = () => {
     // Validate client is selected
     if (!form.value.client_id) {
@@ -367,10 +376,12 @@ const submitForm = () => {
     if (editingEntry.value) {
         router.put(`/accounting/cost-of-sales/${editingEntry.value.id}`, data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     } else {
         router.post('/accounting/cost-of-sales', data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     }
 };
@@ -413,7 +424,12 @@ const closeModal = () => {
 };
 
 const exportPdf = () => {
-    const url = route('accounting.cost-of-sales.export', { category: props.category, type: 'pdf' });
+    const url = route('accounting.cost-of-sales.export', {
+        category: props.category,
+        type: 'pdf',
+        start_date: props.dateRange.start_date,
+        end_date: props.dateRange.end_date,
+    });
     window.open(url, '_blank');
 };
 </script>

@@ -73,7 +73,7 @@
                             </td>
                             <td class="px-6 py-4 font-medium">{{ expense.paid_on || "—" }}</td>
                             <td class="px-6 py-4">{{ expense.vendor || "—" }}</td>
-                            <td class="px-6 py-4 font-bold text-gray-900 text-right text-[15px] tabular-nums">{{ money(expense.amount) }}</td>
+                            <td class="amount-text px-6 py-4 font-bold text-gray-900 text-right text-[15px] tabular-nums">{{ money(expense.amount) }}</td>
                             <td class="px-6 py-4 text-center">
                                 <div class="flex items-center justify-center gap-2">
                                     <a
@@ -161,6 +161,6 @@ const flash = computed(() => usePage().props.flash || {});
 
 const money = (value) => {
     if (value === null || value === undefined || value === "") return "—";
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
 };
 </script>

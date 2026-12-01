@@ -63,7 +63,7 @@
                             <th class="px-3 py-2 text-right">Discount</th>
                             <th class="px-3 py-2 text-right">VAT %</th>
                             <th class="px-3 py-2 text-right">VAT Amt</th>
-                            <th class="px-3 py-2 text-right">Line Total</th>
+                            <th class="px-3 py-2 text-right">Total Amount With VAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -71,11 +71,11 @@
                             <td class="px-3 py-2 font-semibold text-gray-700">{{ item.sl }}</td>
                             <td class="px-3 py-2">{{ item.service_description }}</td>
                             <td class="px-3 py-2 text-right">{{ formatQuantity(item.quantity) }}</td>
-                            <td class="px-3 py-2 text-right">{{ money(item.unit_price) }}</td>
-                            <td class="px-3 py-2 text-right">{{ money(item.discount_amount) }}</td>
+                            <td class="amount-text px-3 py-2 text-right">{{ money(item.unit_price) }}</td>
+                            <td class="amount-text px-3 py-2 text-right">{{ money(item.discount_amount) }}</td>
                             <td class="px-3 py-2 text-right">{{ item.vat_rate }}%</td>
-                            <td class="px-3 py-2 text-right">{{ money(item.vat_amount) }}</td>
-                            <td class="px-3 py-2 text-right font-semibold text-gray-900">{{ money(item.line_total) }}</td>
+                            <td class="amount-text px-3 py-2 text-right">{{ money(item.vat_amount) }}</td>
+                            <td class="amount-text px-3 py-2 text-right font-semibold text-gray-900">{{ money(item.line_total) }}</td>
                         </tr>
                     </tbody>
                 </table>
@@ -122,8 +122,8 @@ const formatService = (category, type) => {
 };
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 };
 
 const formatQuantity = (value) => {
@@ -146,7 +146,7 @@ const InfoRow = {
     template: `
         <div class="flex flex-col gap-1 pb-3 text-sm">
             <span class="text-xs font-semibold uppercase text-gray-500">{{ label }}</span>
-            <span class="text-gray-800">{{ value }}</span>
+            <span :class="['text-gray-800', { 'email-value': String(label).toLowerCase() === 'email' }]">{{ value }}</span>
         </div>
     `,
 };

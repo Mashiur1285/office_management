@@ -38,7 +38,7 @@
                         Total Refund Amount
                     </p>
                     <p class="text-3xl font-bold text-rose-700">
-                        {{ money(totalRefund) }}
+                        <span class="amount-text">{{ money(totalRefund) }}</span>
                     </p>
                 </div>
                 <div
@@ -225,7 +225,7 @@
                             <td
                                 class="px-6 py-4 text-right font-semibold text-rose-600"
                             >
-                                {{ money(refund.amount) }}
+                                <span class="amount-text">{{ money(refund.amount) }}</span>
                             </td>
                             <td class="px-6 py-4 max-w-xs truncate">
                                 {{ refund.notes || "—" }}
@@ -267,7 +267,7 @@
                             <td
                                 class="px-6 py-3 text-right font-bold text-rose-600"
                             >
-                                {{ money(filteredTotal) }}
+                                <span class="amount-text">{{ money(filteredTotal) }}</span>
                             </td>
                             <td colspan="2"></td>
                         </tr>
@@ -441,9 +441,9 @@ const onPerPageChange = () => {
 };
 
 const money = (value) => {
-    if (value === null || value === undefined) return "৳0.00";
+    if (value === null || value === undefined) return "0.00";
     return (
-        "৳" +
+        "" +
         new Intl.NumberFormat("en-BD", {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,

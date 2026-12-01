@@ -116,7 +116,7 @@
                     <th class="right" style="width: 70px;">Discount</th>
                     <th class="right" style="width: 50px;">VAT %</th>
                     <th class="right" style="width: 70px;">VAT Amt</th>
-                    <th class="right" style="width: 80px;">Line Total</th>
+                    <th class="right" style="width: 80px;">Total Amount With VAT</th>
                 </tr>
             </thead>
             <tbody>

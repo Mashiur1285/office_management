@@ -14,6 +14,20 @@
                 </div>
             </div>
             <div class="flex items-center space-x-6">
+                <Link
+                    :href="route('launcher')"
+                    class="flex items-center gap-2 rounded-full border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-600 transition hover:border-indigo-200 hover:bg-indigo-50 hover:text-indigo-600"
+                    title="Back to Admin home"
+                    aria-label="Back to Admin home"
+                >
+                    <svg class="h-4 w-4" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true">
+                        <rect x="3" y="3" width="7" height="7" rx="1" />
+                        <rect x="14" y="3" width="7" height="7" rx="1" />
+                        <rect x="3" y="14" width="7" height="7" rx="1" />
+                        <rect x="14" y="14" width="7" height="7" rx="1" />
+                    </svg>
+                    <span class="hidden sm:inline">Admin Home</span>
+                </Link>
                 <div class="relative" ref="notificationRef">
                     <button
                         type="button"
@@ -187,19 +201,32 @@ const visibleNotifications = computed(() =>
 );
 const page = usePage();
 const userName = computed(() => page.props.auth?.user?.name || "User");
-const appName = computed(() => page.props.settings?.app_name || "Zulia");
-const logoUrl = computed(() => page.props.settings?.logo_url || "/images/zulia.jpeg");
+const appName = computed(() => page.props.settings?.app_name || "Aurora Digital Labs");
+const logoUrl = computed(() => page.props.settings?.logo_url || "/images/aurora.jpeg");
 
 const currentPageLabel = computed(() => {
     const path = page.url.split("?")[0];
     if (path === "/dashboard") return "Dashboard";
+    if (path.startsWith("/airline-tickets/payments")) return "Air Ticket Payments";
+    if (path.startsWith("/airline-tickets/create")) return "Add Air Ticket";
     if (path.startsWith("/clients")) return "Clients";
     if (path.startsWith("/agents")) return "Agents";
     if (path.startsWith("/office-staff")) return "Office Staff";
     if (path.startsWith("/bd-companies")) return "Vendors";
     if (path.startsWith("/foreign-companies")) return "Foreign Companies";
     if (path.startsWith("/invoices")) return "Invoices";
-    if (path.startsWith("/airline-tickets")) return "Airline Tickets";
+    if (path.startsWith("/airline-tickets")) return "Air Ticket List";
+    if (path.startsWith("/visas/payments")) return "Visa Processing Payments";
+    if (path.startsWith("/hotel-bookings/payments")) return "Hotel Booking Payments";
+    if (path.startsWith("/transport-bookings/payments")) return "Transport Payments";
+    if (path.startsWith("/tour-packages/payments")) return "Tour Package Payments";
+    if (path.startsWith("/other-services/payments")) return "Others Payments";
+    if (path.startsWith("/visas")) return "Visa Processing";
+    if (path.startsWith("/hotel-bookings")) return "Hotel Bookings";
+    if (path.startsWith("/transport-bookings")) return "Transport Bookings";
+    if (path.startsWith("/tour-packages")) return "Tour Packages";
+    if (path.startsWith("/other-services")) return "Other Services";
+    if (path.startsWith("/accounting/client-payments")) return "Client Payments";
     if (path.startsWith("/quotations")) return "Quotations";
     if (path.startsWith("/accounting")) return "Accounting";
     if (path.startsWith("/reports")) return "Reports";

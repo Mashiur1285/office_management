@@ -138,7 +138,7 @@ const barChartOptions = {
             ticks: {
                 font: { size: 10, weight: '600' },
                 color: '#9ca3af',
-                callback: v => '৳' + new Intl.NumberFormat('en-BD', { notation: 'compact' }).format(v),
+                callback: v => new Intl.NumberFormat('en-BD', { notation: 'compact' }).format(v),
             }
         },
         x: {
@@ -158,7 +158,7 @@ const barChartOptions = {
             titleColor: 'rgba(255,255,255,0.6)',
             bodyColor: '#ffffff',
             callbacks: {
-                label: ctx => `  ${ctx.dataset.label}: ৳` + new Intl.NumberFormat('en-BD').format(ctx.parsed.y),
+                label: ctx => `  ${ctx.dataset.label}: ` + new Intl.NumberFormat('en-BD').format(ctx.parsed.y),
             },
         },
     },
@@ -269,7 +269,7 @@ const salesLineOptions = {
             ticks: {
                 color: '#9ca3af',
                 font: { size: 10 },
-                callback: v => '৳' + new Intl.NumberFormat('en-BD', { notation: 'compact' }).format(v),
+                callback: v => new Intl.NumberFormat('en-BD', { notation: 'compact' }).format(v),
             },
             border: { display: false },
         },
@@ -290,7 +290,7 @@ const salesLineOptions = {
             borderColor: 'rgba(255,255,255,0.1)',
             borderWidth: 1,
             callbacks: {
-                label: ctx => '  ' + ctx.dataset.label + ': ৳' + new Intl.NumberFormat('en-BD').format(ctx.parsed.y),
+                label: ctx => '  ' + ctx.dataset.label + ': ' + new Intl.NumberFormat('en-BD').format(ctx.parsed.y),
             },
         },
     },
@@ -485,7 +485,7 @@ const doughnutChartOptions = {
                 label: function (context) {
                     const label = context.label || "";
                     const value = context.parsed || 0;
-                    return label + ": ৳" + new Intl.NumberFormat("en-BD").format(value);
+                    return label + ": " + new Intl.NumberFormat("en-BD").format(value);
                 },
             },
         },
@@ -778,7 +778,7 @@ const bdCompanyFilesOptions = {
                             </div>
                             <p class="text-gray-400 text-[9px] font-bold uppercase tracking-wider">Total Sales</p>
                         </div>
-                        <p class="text-gray-900 font-black text-[18px] leading-none">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.total || 0) }}</p>
+                        <p class="amount-text font-black text-[18px] leading-none">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.total || 0) }}</p>
                     </div>
                     <div class="px-5 py-3.5">
                         <div class="flex items-center gap-1.5 mb-1.5">
@@ -787,7 +787,7 @@ const bdCompanyFilesOptions = {
                             </div>
                             <p class="text-gray-400 text-[9px] font-bold uppercase tracking-wider">Paid</p>
                         </div>
-                        <p class="text-emerald-600 font-black text-[18px] leading-none">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.paid || 0) }}</p>
+                        <p class="amount-text font-black text-[18px] leading-none">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.paid || 0) }}</p>
                     </div>
                     <div class="px-5 py-3.5">
                         <div class="flex items-center gap-1.5 mb-1.5">
@@ -796,7 +796,7 @@ const bdCompanyFilesOptions = {
                             </div>
                             <p class="text-gray-400 text-[9px] font-bold uppercase tracking-wider">Due</p>
                         </div>
-                        <p class="text-amber-600 font-black text-[18px] leading-none">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.due || 0) }}</p>
+                        <p class="amount-text font-black text-[18px] leading-none">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.due || 0) }}</p>
                     </div>
                     <div class="px-5 py-3.5">
                         <div class="flex items-center gap-1.5 mb-1.5">
@@ -805,7 +805,7 @@ const bdCompanyFilesOptions = {
                             </div>
                             <p class="text-gray-400 text-[9px] font-bold uppercase tracking-wider">Expense</p>
                         </div>
-                        <p class="text-red-500 font-black text-[18px] leading-none">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.expenses || 0) }}</p>
+                        <p class="amount-text font-black text-[18px] leading-none">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(displayedSalesSummary?.expenses || 0) }}</p>
                     </div>
                 </div>
 
@@ -969,17 +969,17 @@ const bdCompanyFilesOptions = {
                     <div class="flex items-center gap-6 mt-3">
                         <div>
                             <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Total Sales</span>
-                            <p class="text-[15px] font-black text-indigo-600 leading-tight">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.salesSummary?.total || 0) }}</p>
+                            <p class="amount-text text-[15px] font-black leading-tight">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.salesSummary?.total || 0) }}</p>
                         </div>
                         <div class="w-px h-7 bg-white/60"></div>
                         <div>
                             <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Total Expenses</span>
-                            <p class="text-[15px] font-black text-cyan-500 leading-tight">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.salesSummary?.expenses || 0) }}</p>
+                            <p class="amount-text text-[15px] font-black leading-tight">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.salesSummary?.expenses || 0) }}</p>
                         </div>
                         <div class="w-px h-7 bg-white/60"></div>
                         <div>
                             <span class="text-[10px] text-gray-400 font-semibold uppercase tracking-wider">Net</span>
-                            <p class="text-[15px] font-black text-emerald-500 leading-tight">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format((state.salesSummary?.total || 0) - (state.salesSummary?.expenses || 0)) }}</p>
+                            <p class="amount-text text-[15px] font-black leading-tight">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format((state.salesSummary?.total || 0) - (state.salesSummary?.expenses || 0)) }}</p>
                         </div>
                     </div>
                 </div>
@@ -1009,7 +1009,7 @@ const bdCompanyFilesOptions = {
                         ]">{{ item.name?.charAt(0)?.toUpperCase() }}</div>
                         <div class="flex-1 min-w-0">
                             <div class="text-[13px] font-semibold text-gray-800 truncate">{{ item.name }}</div>
-                            <div class="text-[10px] text-gray-400 font-medium">৳{{ new Intl.NumberFormat('en-BD').format(item.amount || 0) }}</div>
+                            <div class="amount-text text-[10px] font-medium">{{ new Intl.NumberFormat('en-BD').format(item.amount || 0) }}</div>
                         </div>
                         <span class="text-[10px] font-bold text-red-500 bg-red-50 px-2 py-0.5 rounded-md shrink-0">Due</span>
                     </div>
@@ -1125,11 +1125,11 @@ const bdCompanyFilesOptions = {
                 <div class="grid grid-cols-2 gap-3 pt-3 mt-auto border-t border-white/40 shrink-0">
                     <div class="text-center">
                         <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">Receivable</p>
-                        <p class="text-lg font-black text-blue-600">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.receivableToday?.total || 0) }}</p>
+                        <p class="amount-text text-lg font-black">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.receivableToday?.total || 0) }}</p>
                     </div>
                     <div class="text-center">
                         <p class="text-[10px] text-gray-400 font-bold uppercase tracking-widest mb-0.5">Payable</p>
-                        <p class="text-lg font-black text-gray-800">৳{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.payableToday?.total || 0) }}</p>
+                        <p class="amount-text text-lg font-black">{{ new Intl.NumberFormat('en-BD',{notation:'compact'}).format(state.payableToday?.total || 0) }}</p>
                     </div>
                 </div>
             </div>

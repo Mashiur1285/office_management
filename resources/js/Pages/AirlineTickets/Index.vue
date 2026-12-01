@@ -32,13 +32,6 @@
                     <font-awesome-icon icon="file-excel" class="w-3.5 h-3.5" />
                     Excel
                 </a>
-                <Link
-                    href="/airline-tickets/create"
-                    class="bg-[#1d4ed8] text-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-[#1e40af] transition flex items-center gap-2 shadow-sm w-fit"
-                >
-                    <font-awesome-icon icon="plus" class="w-3.5 h-3.5" />
-                    Add Ticket
-                </Link>
             </div>
         </div>
 
@@ -160,7 +153,7 @@
                                         +{{ ticket.additional_passengers.length }}
                                     </span>
                                 </div>
-                                <div class="text-xs text-gray-500 mt-0.5">{{ ticket.passenger_email }}</div>
+                                <div class="email-value text-xs text-gray-500 mt-0.5">{{ ticket.passenger_email }}</div>
                             </td>
                             <td class="px-5 py-4">
                                 <div class="font-semibold text-gray-900">{{ ticket.flight_number }}</div>
@@ -168,10 +161,14 @@
                                 <div v-if="ticket.pnr" class="text-xs text-gray-400 mt-0.5 font-mono">PNR: {{ ticket.pnr }}</div>
                             </td>
                             <td class="px-5 py-4">
-                                <div class="flex items-center gap-1.5 font-semibold text-gray-800">
-                                    <span>{{ ticket.origin }}</span>
-                                    <font-awesome-icon icon="arrow-right" class="w-3 h-3 text-gray-400" />
-                                    <span>{{ ticket.destination }}</span>
+                                <div class="flex flex-wrap items-center gap-1.5 font-semibold text-gray-800">
+                                    <template v-for="(stop, i) in routeChain(ticket)" :key="i">
+                                        <font-awesome-icon v-if="i" icon="arrow-right" class="w-3 h-3 text-gray-400" />
+                                        <span>{{ stop }}</span>
+                                    </template>
+                                </div>
+                                <div v-if="ticket.trip_type && ticket.trip_type !== 'one_way'" class="mt-1 inline-flex items-center gap-1 rounded-full bg-blue-50 px-2 py-0.5 text-[10px] font-bold uppercase tracking-wider text-blue-700">
+                                    {{ ticket.trip_type === 'round_trip' ? 'Round Trip' : 'Multi City' }}
                                 </div>
                             </td>
                             <td class="px-5 py-4">
@@ -260,6 +257,22 @@ function applyFilters() {
     debounceTimer = setTimeout(() => {
         router.get('/airline-tickets', { search: search.value, status: statusFilter.value }, { preserveState: true, replace: true });
     }, 300);
+}
+
+/** The whole journey as a chain of airports: DAC → DXB → IST → DAC. */
+function routeChain(ticket) {
+    const legs = ticket.legs ?? [];
+
+    if (!legs.length) return [ticket.origin, ticket.destination].filter(Boolean);
+
+    const chain = [legs[0].origin];
+    legs.forEach((leg) => {
+        // An open jaw restarts somewhere else, so name that airport too.
+        if (chain[chain.length - 1] !== leg.origin) chain.push(leg.origin);
+        chain.push(leg.destination);
+    });
+
+    return chain.filter(Boolean);
 }
 
 function formatDate(dateStr) {

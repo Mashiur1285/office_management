@@ -22,17 +22,27 @@
         </div>
 
         <form @submit.prevent="submit" class="space-y-6">
+            <div
+                v-if="Object.keys(form.errors).length"
+                class="rounded-xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-800"
+            >
+                <p class="font-bold">This invoice could not be saved:</p>
+                <ul class="mt-2 list-disc space-y-1 pl-5">
+                    <li v-for="(message, key) in form.errors" :key="key">{{ message }}</li>
+                </ul>
+            </div>
+
             <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
                 <h2 class="text-lg font-semibold text-gray-900 mb-4">Invoice Info</h2>
                 <div class="grid gap-4 md:grid-cols-2">
-                    <FormGroup label="Invoice Date">
+                    <FormGroup label="Invoice Date" :error="form.errors.invoice_date">
                         <input
-                            :value="invoiceDate"
-                            readonly
-                            class="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-700"
+                            v-model="form.invoice_date"
+                            type="date"
+                            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm text-gray-700"
                         />
                     </FormGroup>
-                    <FormGroup label="Payment Method" :error="form.errors.payment_method">
+                    <FormGroup v-if="!billsBookings" label="Payment Method" :error="form.errors.payment_method">
                         <select
                             v-model="form.payment_method"
                             class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
@@ -127,29 +137,10 @@
             </section>
 
             <section class="rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
-                <h2 class="text-lg font-semibold text-gray-900 mb-4">Service Info</h2>
+                <h2 class="text-lg font-semibold text-gray-900 mb-4">Notes</h2>
                 <div class="grid gap-4 md:grid-cols-2">
-                    <FormGroup label="Select Service" :error="form.errors.service_category">
-                        <select
-                            v-model="form.service_category"
-                            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
-                            @change="handleServiceCategoryChange"
-                        >
-                            <option value="travel_tourism">Travel and Tourism</option>
-                            <option value="manpower_exporting">Manpower Exporting</option>
-                            <option value="student_package">Student Package</option>
-                            <option value="other_income">Other Income</option>
-                        </select>
-                    </FormGroup>
-                    <FormGroup label="Cost Head" :error="form.errors.service_type">
-                        <SubcategorySelector
-                            v-model="form.service_type"
-                            :subcategories="subcategoryOptions"
-                            type="income"
-                            :category="form.service_category"
-                            label="Cost Head"
-                        />
-                    </FormGroup>
+
+
                 </div>
                 <div class="mt-4">
                     <FormGroup label="Description (Optional)" :error="form.errors.description">
@@ -175,6 +166,61 @@
                         Add Row
                     </button>
                 </div>
+                <!-- Bookings this client already holds -->
+                <p v-if="servicesLoading" class="mb-4 text-sm text-gray-500">Looking up this client's bookings…</p>
+                <p v-else-if="servicesError" class="mb-4 rounded-lg bg-red-50 px-4 py-3 text-sm text-red-700">{{ servicesError }}</p>
+
+                <div v-else-if="clientServices.length" class="mb-5 rounded-xl border border-sky-100 bg-sky-50/60 p-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                        <div>
+                            <p class="text-sm font-semibold text-sky-900">
+                                {{ clientServices.length }} booking{{ clientServices.length > 1 ? 's' : '' }} on this client
+                            </p>
+                            <p class="text-xs text-sky-700 mt-0.5">
+                                <span class="amount-text">{{ money(servicesTotal) }}</span> total · <span class="amount-text">{{ money(servicesPaid) }}</span> already paid
+                            </p>
+                        </div>
+                        <button
+                            v-if="billableServices.length"
+                            type="button"
+                            class="inline-flex items-center gap-2 rounded-lg bg-sky-600 px-3 py-2 text-xs font-semibold text-white hover:bg-sky-700"
+                            @click="applyClientServices"
+                        >
+                            <font-awesome-icon icon="circle-plus" />
+                            {{ servicesApplied ? 'Re-apply' : 'Add' }} {{ billableServices.length }} to invoice
+                        </button>
+                        <span v-else class="text-xs font-semibold text-amber-700">Every booking is already on an invoice</span>
+                    </div>
+
+                    <ul class="mt-3 space-y-1.5 border-t border-sky-100 pt-3">
+                        <li
+                            v-for="service in clientServices"
+                            :key="`${service.key}-${service.id}`"
+                            class="flex flex-wrap items-center gap-2 text-xs text-sky-900"
+                        >
+                            <font-awesome-icon :icon="service.icon" class="w-3 h-3 text-sky-500" />
+                            <span class="font-semibold">{{ service.category_label }}</span>
+                            <span class="text-sky-700">{{ service.name }}</span>
+                            <span v-if="service.booking_ref" class="text-sky-500">{{ service.booking_ref }}</span>
+                            <span class="amount-text ml-auto font-semibold">{{ money(service.total_amount) }}</span>
+                            <span
+                                v-if="service.is_settled"
+                                class="rounded-md border border-emerald-200 bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700"
+                                title="Already fully paid"
+                            >
+                                Paid
+                            </span>
+                            <span
+                                v-if="service.is_invoiced"
+                                class="rounded-md border border-amber-200 bg-amber-50 px-1.5 py-0.5 text-[10px] font-bold text-amber-700"
+                                :title="`Already billed on ${service.invoices.map(i => i.invoice_no).join(', ')}`"
+                            >
+                                Invoiced {{ service.invoices.map(i => i.invoice_no).filter(Boolean).join(', ') }}
+                            </span>
+                        </li>
+                    </ul>
+                </div>
+
                 <div class="overflow-x-auto">
                     <p v-if="form.errors.items" class="mb-3 text-sm text-red-600">{{ form.errors.items }}</p>
                     <table class="min-w-full text-sm">
@@ -182,12 +228,13 @@
                             <tr>
                                 <th class="px-3 py-2">SL</th>
                                 <th class="px-3 py-2">Service Description</th>
+                                <th class="px-3 py-2">Cost Head</th>
                                 <th class="px-3 py-2">Qty</th>
                                 <th class="px-3 py-2">Unit Price</th>
                                 <th class="px-3 py-2">Discount</th>
                                 <th class="px-3 py-2">VAT %</th>
                                 <th class="px-3 py-2 text-right">VAT Amt</th>
-                                <th class="px-3 py-2 text-right">Line Total</th>
+                                <th class="px-3 py-2 text-right">Total Amount With VAT</th>
                                 <th class="px-3 py-2"></th>
                             </tr>
                         </thead>
@@ -202,6 +249,23 @@
                                     />
                                     <p v-if="form.errors[`items.${index}.service_description`]" class="mt-1 text-xs text-red-600">
                                         {{ form.errors[`items.${index}.service_description`] }}
+                                    </p>
+                                </td>
+                                <td class="px-3 py-2">
+                                    <select
+                                        v-model="item.subcategory"
+                                        class="w-44 rounded-xl border border-gray-200 px-2 py-2 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
+                                    >
+                                        <option value="">— Select head —</option>
+                                        <optgroup v-for="group in headGroups" :key="group.label" :label="group.label">
+                                            <option v-for="head in group.heads" :key="head.id" :value="head.name">
+                                                {{ head.name }}
+                                            </option>
+                                        </optgroup>
+                                    </select>
+                                    <p class="mt-1 text-[11px] text-gray-500">Where this line's income is recorded.</p>
+                                    <p v-if="form.errors[`items.${index}.subcategory`]" class="mt-1 text-xs text-red-600">
+                                        {{ form.errors[`items.${index}.subcategory`] }}
                                     </p>
                                 </td>
                                 <td class="px-3 py-2">
@@ -225,9 +289,17 @@
                                         min="0"
                                         step="1"
                                         inputmode="numeric"
-                                        class="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
+                                        :readonly="isFromBooking(item)"
+                                        :title="isFromBooking(item) ? 'Set on the booking\u2019s payment page' : ''"
+                                        class="w-full rounded-xl border px-3 py-2 text-sm transition-all"
+                                        :class="isFromBooking(item)
+                                            ? 'cursor-not-allowed border-gray-100 bg-gray-50 text-gray-500'
+                                            : 'border-gray-200 focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]'"
                                         placeholder="0.00"
                                     />
+                                    <p v-if="isFromBooking(item)" class="mt-1 text-[11px] text-amber-700">
+                                        From the booking
+                                    </p>
                                     <p v-if="form.errors[`items.${index}.unit_price`]" class="mt-1 text-xs text-red-600">
                                         {{ form.errors[`items.${index}.unit_price`] }}
                                     </p>
@@ -239,7 +311,7 @@
                                             class="w-24 rounded-xl border border-gray-200 px-2 py-2 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
                                         >
                                             <option value="percent">%</option>
-                                            <option value="amount">৳</option>
+                                            <option value="amount"></option>
                                         </select>
                                         <input
                                             v-model="item.discount_value"
@@ -251,7 +323,7 @@
                                         />
                                     </div>
                                     <div class="mt-1 text-xs text-gray-500">
-                                        {{ money(itemCalculations[index].discountAmount) }}
+                                        <span class="amount-text">{{ money(itemCalculations[index].discountAmount) }}</span>
                                     </div>
                                 </td>
                                 <td class="px-3 py-2">
@@ -260,15 +332,20 @@
                                         type="number"
                                         min="0"
                                         step="0.01"
-                                        class="w-full rounded-xl border border-gray-200 px-3 py-2 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
+                                        :readonly="isFromBooking(item)"
+                                        :title="isFromBooking(item) ? 'Set on the booking\u2019s payment page' : ''"
+                                        class="w-full rounded-xl border px-3 py-2 text-sm transition-all"
+                                        :class="isFromBooking(item)
+                                            ? 'cursor-not-allowed border-gray-100 bg-gray-50 text-gray-500'
+                                            : 'border-gray-200 focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]'"
                                         placeholder="0"
                                     />
                                 </td>
                                 <td class="px-3 py-2 text-right text-gray-700">
-                                    {{ money(itemCalculations[index].vatAmount) }}
+                                    <span class="amount-text">{{ money(itemCalculations[index].vatAmount) }}</span>
                                 </td>
                                 <td class="px-3 py-2 text-right font-semibold text-gray-900">
-                                    {{ money(itemCalculations[index].lineTotal) }}
+                                    <span class="amount-text">{{ money(itemCalculations[index].lineTotal) }}</span>
                                 </td>
                                 <td class="px-3 py-2 text-right">
                                     <button
@@ -327,9 +404,17 @@
                             type="number"
                             min="0"
                             step="0.01"
-                            class="w-full rounded-xl border border-gray-200 px-4 py-2.5 text-sm transition-all focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]"
+                            :readonly="billsBookings"
+                            :title="billsBookings ? 'Collected on the booking payment pages' : ''"
+                            class="w-full rounded-xl border px-4 py-2.5 text-sm transition-all"
+                            :class="billsBookings
+                                ? 'cursor-not-allowed border-gray-100 bg-gray-50 text-gray-700'
+                                : 'border-gray-200 focus:border-[#1d4ed8] focus:ring-1 focus:ring-[#1d4ed8]'"
                             placeholder="0.00"
                         />
+                        <p v-if="billsBookings" class="mt-1 text-xs text-amber-700">
+                            Already collected on the bookings. Money is taken on each booking's payment page, not here.
+                        </p>
                     </FormGroup>
                     <FormGroup label="Due Amount">
                         <input
@@ -338,7 +423,7 @@
                             class="w-full rounded-xl border border-gray-100 bg-gray-50 px-4 py-2.5 text-sm text-gray-700"
                         />
                     </FormGroup>
-                    <FormGroup label="Payment Date" :error="form.errors.payment_date">
+                    <FormGroup v-if="!billsBookings" label="Payment Date" :error="form.errors.payment_date">
                         <input
                             v-model="form.payment_date"
                             type="date"
@@ -491,7 +576,6 @@
 import { computed, defineComponent, h, reactive, ref, watch } from 'vue';
 import { Head, Link, useForm } from '@inertiajs/vue3';
 import axios from 'axios';
-import SubcategorySelector from '@/Components/SubcategorySelector.vue';
 import SearchableSelect from '@/Components/SearchableSelect.vue';
 
 const props = defineProps({
@@ -500,6 +584,7 @@ const props = defineProps({
     organizations: { type: Array, default: () => [] },
     subcategories: Array,
     defaultTerms: String,
+    today: String,
 });
 
 // Local reactive copies so newly created records appear immediately in dropdowns.
@@ -507,9 +592,8 @@ const clientList = ref([...(props.clients ?? [])]);
 const agentList = ref([...(props.agents ?? [])]);
 const orgList = ref([...(props.organizations ?? [])]);
 
-const invoiceDate = new Date().toISOString().split('T')[0];
-
 const form = useForm({
+    invoice_date: props.today || new Date().toISOString().split('T')[0],
     client_id: '',
     organization_name: '',
     client_passport: '',
@@ -526,19 +610,45 @@ const form = useForm({
     payment_method: '',
     items: [
         {
+            source_type: null,
+            source_id: null,
             service_description: '',
             quantity: '1',
             unit_price: '',
             discount_type: 'percent',
             discount_value: '',
             vat_rate: '',
+            subcategory: '',
         },
     ],
 });
 
-const subcategoryOptions = computed(() => {
-    return (props.subcategories || []).filter((item) => item.category === form.service_category);
-});
+const serviceLabels = {
+    travel_tourism: 'Travel and Tourism',
+    manpower_exporting: 'Manpower Exporting',
+    student_package: 'Student Package',
+    other_income: 'Other Income',
+};
+
+/** Every income head, grouped by the service it belongs to. */
+const headGroups = computed(() => Object.entries(serviceLabels)
+    .map(([category, label]) => ({
+        label,
+        heads: (props.subcategories || []).filter(head => head.category === category),
+    }))
+    .filter(group => group.heads.length));
+
+/**
+ * A line billing a booking shows the booking's money and cannot change it —
+ * the price is set on that booking's payment page, so the two never disagree.
+ */
+/**
+ * An invoice that bills bookings never takes money itself: it is collected on
+ * each booking's payment page, and shown here.
+ */
+const billsBookings = computed(() => form.items.some(item => item.source_type && item.source_id));
+
+const isFromBooking = (item) => Boolean(item?.source_type && item?.source_id);
 
 const itemCalculations = computed(() => {
     return form.items.map(item => {
@@ -612,6 +722,70 @@ const handleClientChange = () => {
     form.client_mobile = client.mobile || '';
     form.client_passport = client.passport_number || '';
     form.client_agent = client.agent_name || '';
+
+    loadClientServices();
+};
+
+// ---- The client's existing bookings, offered as invoice lines ----
+const clientServices = ref([]);
+const servicesLoading = ref(false);
+const servicesError = ref('');
+const servicesApplied = ref(false);
+
+const servicesTotal = computed(() => clientServices.value.reduce((sum, s) => sum + Number(s.total_amount || 0), 0));
+const servicesPaid = computed(() => clientServices.value.reduce((sum, s) => sum + Number(s.paid_amount || 0), 0));
+
+/** Bookings no invoice bills yet — the ones safe to add without double-billing. */
+const billableServices = computed(() => clientServices.value.filter(service => !service.is_invoiced));
+
+/** True while the operator has not typed anything into the lines yet. */
+const itemsAreUntouched = computed(() => form.items.every(
+    item => !item.service_description?.trim() && !String(item.unit_price ?? '').trim()
+));
+
+const loadClientServices = async () => {
+    clientServices.value = [];
+    servicesApplied.value = false;
+    servicesError.value = '';
+
+    if (!form.client_id) return;
+
+    servicesLoading.value = true;
+
+    try {
+        const { data } = await axios.get(route('invoices.client-services', form.client_id));
+        clientServices.value = data.services ?? [];
+
+        // Only fill on its own while there is nothing to overwrite.
+        if (billableServices.value.length && itemsAreUntouched.value) {
+            applyClientServices();
+        }
+    } catch (e) {
+        servicesError.value = 'Could not load this client\'s bookings. Add the lines by hand, or try again.';
+    } finally {
+        servicesLoading.value = false;
+    }
+};
+
+const applyClientServices = () => {
+    if (!billableServices.value.length) return;
+
+    form.items = billableServices.value.map(service => ({
+        source_type: service.source_type,
+        source_id: service.source_id,
+        service_description: service.description,
+        // The module this booking came from decides where its income lands.
+        subcategory: service.income_head ?? '',
+        quantity: '1',
+        unit_price: String(service.unit_price ?? service.total_amount ?? 0),
+        discount_type: 'percent',
+        discount_value: '',
+        vat_rate: Number(service.vat_rate) > 0 ? String(service.vat_rate) : '',
+    }));
+
+    const paid = billableServices.value.reduce((sum, s) => sum + Number(s.paid_amount || 0), 0);
+    form.paid_amount = paid > 0 ? String(paid.toFixed(2)) : '';
+    servicesApplied.value = true;
 };
 
 // ---- Quick-create Client modal ----
@@ -700,13 +874,12 @@ const submitAgentModal = async () => {
     }
 };
 
-const handleServiceCategoryChange = () => {
-    form.service_type = '';
-};
-
 const addItem = () => {
     form.items.push({
+        source_type: null,
+        source_id: null,
         service_description: '',
+        subcategory: '',
         quantity: '1',
         unit_price: '',
         discount_type: 'percent',
@@ -722,8 +895,13 @@ const removeItem = (index) => {
 const submit = () => {
     form.post(route('invoices.store'), {
         onError: (errors) => {
-            if (Object.keys(errors).length > 0) {
-                showToast('Required fields are missing. Please fill them in and try again.');
+            // Say what actually went wrong. Some checks (a closed accounting
+            // period, for one) fail on fields this form never shows, and a
+            // generic message leaves the operator with no way forward.
+            const messages = Object.values(errors).flat().filter(Boolean);
+
+            if (messages.length) {
+                showToast(messages[0]);
             }
         },
     });
@@ -744,8 +922,8 @@ watch(
 );
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(value);
 };
 
 const FormGroup = defineComponent({

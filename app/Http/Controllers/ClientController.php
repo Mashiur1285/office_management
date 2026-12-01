@@ -18,6 +18,7 @@ class ClientController extends Controller
         $bdCompanyScope = $request->boolean('bd_company_scope');
         $agencyScope = $request->boolean('agency_scope');
         $foreignCountry = $request->input('foreign_country');
+        $source = $request->input('source');
 
         $query = Client::query()
             ->with(['bdCompany', 'foreignCompany', 'agent', 'documentLocation'])
@@ -56,6 +57,10 @@ class ClientController extends Controller
             });
         }
 
+        if ($source) {
+            $query->where('source', $source);
+        }
+
         $clients = $query
             ->get()
             ->map(function (Client $client) {
@@ -83,6 +88,7 @@ class ClientController extends Controller
                 return [
                     'id' => $client->id,
                     'name' => $client->name,
+                    'source' => $client->source,
                     'passport_number' => $client->passport_number,
                     'nid_number' => $client->nid_number,
                     'mobile' => $client->mobile,
@@ -122,6 +128,7 @@ class ClientController extends Controller
                 'bd_company_scope' => $bdCompanyScope,
                 'agency_scope' => $agencyScope,
                 'foreign_country' => $foreignCountry,
+                'source' => $source,
             ],
             'readOnly' => $request->routeIs('database.*'),
         ]);
@@ -142,6 +149,7 @@ class ClientController extends Controller
         $bdCompanyScope = $request->boolean('bd_company_scope');
         $agencyScope = $request->boolean('agency_scope');
         $foreignCountry = $request->input('foreign_country');
+        $source = $request->input('source');
 
         $query = Client::query()
             ->with(['bdCompany', 'foreignCompany', 'agent', 'documentLocation'])
@@ -178,6 +186,10 @@ class ClientController extends Controller
                         $foreignQuery->where('country', $foreignCountry);
                     });
             });
+        }
+
+        if ($source) {
+            $query->where('source', $source);
         }
 
         $clients = $query
@@ -430,6 +442,8 @@ class ClientController extends Controller
                 'online_status' => $client->online_status,
                 'calling_status' => $client->calling_status,
                 'evisa_status' => $client->evisa_status,
+                // Processing status belongs to manpower work, so it is only shown there.
+                'is_manpower' => $client->isManpower(),
                 'total_fee' => $totalFee,
                 'current_due' => $due,
                 'paid_amount' => $paid,
@@ -482,28 +496,10 @@ class ClientController extends Controller
             }
         }
 
-        $paymentSource = $data['payment_source'] ?? 'client';
-        $paymentAgentId = $data['payment_agent_id'] ?? null;
-        $paymentMethod = $data['payment_method'] ?? null;
-        $paymentNotes = $data['payment_notes'] ?? null;
-        $paidAmount = (float) ($data['partial_paid_amount'] ?? 0);
-
+        // Payments are handled on the dedicated Accounting → Client Payments page.
         $data = collect($data)->except(array_keys($fileFields))->except(['payment_source', 'payment_agent_id', 'payment_method', 'payment_notes'])->toArray();
 
-        $client = Client::create($data);
-
-        if ($paidAmount > 0) {
-            $client->payments()->create([
-                'type' => 'payment',
-                'source' => $paymentSource,
-                'agent_id' => $paymentSource === 'agent' ? $paymentAgentId : null,
-                'amount' => $paidAmount,
-                'payment_method' => $paymentMethod,
-                'notes' => $paymentNotes,
-                'payment_date' => $data['partial_payment_date'] ?? now()->toDateString(),
-                'created_by' => auth()->id(),
-            ]);
-        }
+        Client::create($data);
 
         return redirect()
             ->route('clients.index')
@@ -544,10 +540,7 @@ class ClientController extends Controller
     public function update(UpdateClientRequest $request, Client $client)
     {
         $data = $request->validated();
-        $paymentSource = $data['payment_source'] ?? null;
-        $paymentAgentId = $data['payment_agent_id'] ?? null;
-        $paymentMethod = $data['payment_method'] ?? null;
-        $paymentNotes = $data['payment_notes'] ?? null;
+        // Payments are handled on the dedicated Accounting → Client Payments page.
         unset($data['payment_source'], $data['payment_agent_id'], $data['payment_method'], $data['payment_notes']);
 
         $fileFields = [
@@ -566,49 +559,7 @@ class ClientController extends Controller
             unset($data[$input]);
         }
 
-        $previousPaid = (float) ($client->partial_paid_amount ?? 0);
-        $newPaid = (float) ($data['partial_paid_amount'] ?? 0);
-        $delta = $newPaid - $previousPaid;
-
-        if ($delta < 0) {
-            return back()
-                ->withErrors(['partial_paid_amount' => 'Paid amount cannot be less than current paid amount (৳' . number_format($previousPaid) . '). Use the Refund option instead.'])
-                ->withInput();
-        }
-
-        if ($delta > 0 && ! $paymentSource) {
-            return back()
-                ->withErrors(['payment_source' => 'Please select who made the payment.'])
-                ->withInput();
-        }
-
-        if ($delta > 0 && $paymentSource === 'agent' && ! $paymentAgentId) {
-            return back()
-                ->withErrors(['payment_agent_id' => 'Please select an agent for agent payments.'])
-                ->withInput();
-        }
-
         $client->update($data);
-
-        // Always keep current_due in sync with total_fee - partial_paid_amount
-        $client->refresh();
-        $syncedDue = max(0, (float) $client->total_fee - (float) $client->partial_paid_amount);
-        if (abs($syncedDue - (float) $client->current_due) > 0.001) {
-            $client->update(['current_due' => $syncedDue]);
-        }
-
-        if ($delta > 0) {
-            $client->payments()->create([
-                'type' => 'payment',
-                'source' => $paymentSource ?? 'client',
-                'agent_id' => ($paymentSource === 'agent') ? $paymentAgentId : null,
-                'amount' => $delta,
-                'payment_method' => $paymentMethod,
-                'notes' => $paymentNotes,
-                'payment_date' => $data['partial_payment_date'] ?? now()->toDateString(),
-                'created_by' => auth()->id(),
-            ]);
-        }
 
         return redirect()
             ->route('clients.index')
@@ -625,7 +576,8 @@ class ClientController extends Controller
         // Calculate current unpaid VAT
         $vatReceivable = \App\Models\IncomeEntry::where('client_id', $client->id)
             ->sum('vat_amount');
-        $vatUnpaid = max(0, $vatReceivable - $client->vat_paid_amount);
+        $currentPaid = (float) \App\Models\VATPayment::where('client_id', $client->id)->sum('payment_amount');
+        $vatUnpaid = max(0, $vatReceivable - $currentPaid);
 
         // Get the active accounting period
         $period = \App\Models\AccountingPeriod::where('status', 'active')
@@ -637,7 +589,12 @@ class ClientController extends Controller
             return redirect()->back()->withErrors(['error' => 'No active accounting period found.']);
         }
 
-        // Create VAT payment record for the active period
+        app(\App\Services\AccountingPeriodGuard::class)->assertOpen($period->id);
+
+        if ($vatUnpaid <= 0) {
+            return redirect()->back()->withErrors(['error' => 'This client has no unpaid VAT.']);
+        }
+
         $period->vatPayments()->create([
             'payment_type' => 'individual',
             'client_id' => $client->id,
@@ -647,10 +604,12 @@ class ClientController extends Controller
             'notes' => 'Paid from client page',
         ]);
 
+        $newPaidAmount = (float) \App\Models\VATPayment::where('client_id', $client->id)->sum('payment_amount');
+
         // Update client VAT status
         $client->update([
-            'vat_paid' => true,
-            'vat_paid_amount' => $client->vat_paid_amount + $vatUnpaid,
+            'vat_paid' => $newPaidAmount >= $vatReceivable,
+            'vat_paid_amount' => $newPaidAmount,
             'vat_chalan_number' => $validated['vat_chalan_number'],
             'vat_payment_date' => $validated['vat_payment_date'],
         ]);
@@ -660,6 +619,17 @@ class ClientController extends Controller
 
     public function unpayVat(Client $client)
     {
+        $hasClosedPayment = \App\Models\VATPayment::query()
+            ->where('client_id', $client->id)
+            ->whereHas('accountingPeriod', fn ($query) => $query->where('status', 'closed'))
+            ->exists();
+
+        if ($hasClosedPayment) {
+            return redirect()->back()->withErrors([
+                'error' => 'VAT payments in a closed accounting period cannot be removed.',
+            ]);
+        }
+
         // Delete any VAT payment records for this client (both bulk and individual)
         \App\Models\VATPayment::where('client_id', $client->id)->delete();
 
@@ -699,7 +669,7 @@ class ClientController extends Controller
 
         if ($validated['amount'] > $maxRefundable) {
             return back()->withErrors([
-                'amount' => 'Refund amount cannot exceed refundable balance (৳' . number_format($maxRefundable, 2) . ').',
+                'amount' => 'Refund amount cannot exceed refundable balance (' . number_format($maxRefundable, 2) . ').',
             ])->withInput();
         }
 
@@ -720,7 +690,7 @@ class ClientController extends Controller
         ]);
 
         return redirect()->route('clients.edit', $client)
-            ->with('success', 'Refund of ৳' . number_format($validated['amount'], 2) . ' processed successfully.');
+            ->with('success', 'Refund of ' . number_format($validated['amount'], 2) . ' processed successfully.');
     }
 
     public function destroy(Client $client)

@@ -202,35 +202,68 @@
                             :error="form.errors.passport_file"
                             hint="PDF or image"
                         >
-                            <input
-                                type="file"
-                                :class="fileClass"
-                                accept=".pdf,image/*"
-                                @change="(e) => handleFile(e, 'passport_file')"
-                            />
+                            <div class="flex items-center gap-2">
+                                <input
+                                    id="client-passport-file"
+                                    type="file"
+                                    :class="[fileClass, 'min-w-0 flex-1']"
+                                    accept=".pdf,image/*"
+                                    @change="(e) => handleFile(e, 'passport_file')"
+                                />
+                                <button
+                                    v-if="form.passport_file"
+                                    type="button"
+                                    class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                    @click="cancelFile('passport_file', 'client-passport-file')"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
                         </FormGroup>
                         <FormGroup
                             label="NID Upload"
                             :error="form.errors.nid_file"
                             hint="PDF or image"
                         >
-                            <input
-                                type="file"
-                                :class="fileClass"
-                                accept=".pdf,image/*"
-                                @change="(e) => handleFile(e, 'nid_file')"
-                            />
+                            <div class="flex items-center gap-2">
+                                <input
+                                    id="client-nid-file"
+                                    type="file"
+                                    :class="[fileClass, 'min-w-0 flex-1']"
+                                    accept=".pdf,image/*"
+                                    @change="(e) => handleFile(e, 'nid_file')"
+                                />
+                                <button
+                                    v-if="form.nid_file"
+                                    type="button"
+                                    class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                    @click="cancelFile('nid_file', 'client-nid-file')"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
                         </FormGroup>
                         <FormGroup
                             label="Client Photo"
                             :error="form.errors.photo"
                         >
-                            <input
-                                type="file"
-                                :class="fileClass"
-                                accept="image/*"
-                                @change="(e) => handleFile(e, 'photo')"
-                            />
+                            <div class="flex items-center gap-2">
+                                <input
+                                    id="client-photo-file"
+                                    type="file"
+                                    :class="[fileClass, 'min-w-0 flex-1']"
+                                    accept="image/*"
+                                    @change="(e) => handleFile(e, 'photo')"
+                                />
+                                <button
+                                    v-if="form.photo"
+                                    type="button"
+                                    class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                    @click="cancelFile('photo', 'client-photo-file')"
+                                >
+                                    Cancel
+                                </button>
+                            </div>
                         </FormGroup>
                     </div>
 
@@ -270,8 +303,47 @@
                 </div>
             </section>
 
+            <section class="rounded-xl border border-amber-200 bg-amber-50/60 shadow-sm">
+                <div class="border-b border-amber-100 px-6 py-4">
+                    <h2 class="text-lg font-semibold text-gray-900">
+                        Manpower
+                    </h2>
+                    <p class="text-sm text-gray-600">
+                        Turn this on only for manpower clients. Then Job &amp; Placement and Medical &amp; Documents sections will appear.
+                    </p>
+                </div>
+                <div class="p-6">
+                    <label class="flex items-center justify-between rounded-lg border border-amber-200 bg-white px-4 py-3">
+                        <span>
+                            <span class="block text-sm font-semibold text-gray-800">
+                                Are you Manpower?
+                            </span>
+                            <span class="block text-xs text-gray-500">
+                                Select yes to fill manpower-related placement and medical details.
+                            </span>
+                        </span>
+                        <button
+                            type="button"
+                            @click="isManpower = !isManpower"
+                            :class="[
+                                'relative inline-flex h-6 w-11 items-center rounded-full transition-colors',
+                                isManpower ? 'bg-emerald-500' : 'bg-gray-200',
+                            ]"
+                        >
+                            <span
+                                :class="[
+                                    'inline-block h-4 w-4 transform rounded-full bg-white shadow transition-transform',
+                                    isManpower ? 'translate-x-6' : 'translate-x-1',
+                                ]"
+                            ></span>
+                        </button>
+                    </label>
+                </div>
+            </section>
+
             <!-- Manpower: Job & Placement -->
             <section
+                v-if="isManpower"
                 class="rounded-xl border border-gray-400 bg-gray-200/70 shadow-sm"
             >
                 <div class="border-b border-gray-100 px-6 py-4">
@@ -549,6 +621,7 @@
 
             <!-- Medical & Documents -->
             <section
+                v-if="isManpower"
                 class="rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-sm"
             >
                 <div class="border-b border-gray-100 px-6 py-4">
@@ -576,12 +649,23 @@
                         :error="form.errors.medical_report"
                         hint="PDF or image"
                     >
-                        <input
-                            type="file"
-                            :class="fileClass"
-                            accept=".pdf,image/*"
-                            @change="(e) => handleFile(e, 'medical_report')"
-                        />
+                        <div class="flex items-center gap-2">
+                            <input
+                                id="client-medical-report"
+                                type="file"
+                                :class="[fileClass, 'min-w-0 flex-1']"
+                                accept=".pdf,image/*"
+                                @change="(e) => handleFile(e, 'medical_report')"
+                            />
+                            <button
+                                v-if="form.medical_report"
+                                type="button"
+                                class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                @click="cancelFile('medical_report', 'client-medical-report')"
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </FormGroup>
 
                     <FormGroup
@@ -606,12 +690,23 @@
                         :error="form.errors.fit_report"
                         hint="PDF or image"
                     >
-                        <input
-                            type="file"
-                            :class="fileClass"
-                            accept=".pdf,image/*"
-                            @change="(e) => handleFile(e, 'fit_report')"
-                        />
+                        <div class="flex items-center gap-2">
+                            <input
+                                id="client-fit-report"
+                                type="file"
+                                :class="[fileClass, 'min-w-0 flex-1']"
+                                accept=".pdf,image/*"
+                                @change="(e) => handleFile(e, 'fit_report')"
+                            />
+                            <button
+                                v-if="form.fit_report"
+                                type="button"
+                                class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                @click="cancelFile('fit_report', 'client-fit-report')"
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </FormGroup>
 
                     <FormGroup
@@ -699,513 +794,14 @@
                 </div>
             </section>
 
-            <!-- Payments -->
+            <!-- Manpower: Client Status -->
             <section
-                class="rounded-xl border border-gray-100 bg-white shadow-sm"
-            >
-                <div
-                    class="flex items-center justify-between border-b border-gray-100 px-6 py-4"
-                >
-                    <div>
-                        <h2 class="text-lg font-semibold text-gray-900">
-                            Payments
-                        </h2>
-                        <p class="text-sm text-gray-600">
-                            Track total fee, dues, and instalments.
-                        </p>
-                    </div>
-                    <button
-                        v-if="isEdit"
-                        type="button"
-                        class="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl font-semibold shadow-sm transition-all duration-200 text-sm"
-                        :class="
-                            canRefund
-                                ? 'bg-rose-50 text-rose-700 hover:bg-rose-100'
-                                : 'bg-gray-100 text-gray-400 cursor-not-allowed'
-                        "
-                        :disabled="!canRefund"
-                        @click="showRefundModal = true"
-                    >
-                        <svg
-                            class="h-4 w-4"
-                            fill="none"
-                            stroke="currentColor"
-                            viewBox="0 0 24 24"
-                        >
-                            <path
-                                stroke-linecap="round"
-                                stroke-linejoin="round"
-                                stroke-width="2"
-                                d="M3 10h10a8 8 0 018 8v2M3 10l6 6m-6-6l6-6"
-                            />
-                        </svg>
-                        Refund
-                    </button>
-                </div>
-
-                <!-- Payment Summary (edit mode only) -->
-                <div
-                    v-if="isEdit && (totalReceived > 0 || totalRefunded > 0)"
-                    class="grid grid-cols-1 md:grid-cols-2 gap-4 px-6 pt-4"
-                >
-                    <div
-                        class="rounded-xl border border-blue-100 bg-blue-50/40 p-3"
-                    >
-                        <p
-                            class="text-xs font-semibold uppercase tracking-wide text-blue-700"
-                        >
-                            Total Received
-                        </p>
-                        <p class="mt-1 text-lg font-bold text-blue-700">
-                            {{ money(totalReceived) }}
-                        </p>
-                    </div>
-                    <div
-                        class="rounded-xl border border-rose-100 bg-rose-50/40 p-3"
-                    >
-                        <p
-                            class="text-xs font-semibold uppercase tracking-wide text-rose-600"
-                        >
-                            Total Refunded
-                        </p>
-                        <p class="mt-1 text-lg font-bold text-rose-600">
-                            {{ money(totalRefunded) }}
-                        </p>
-                    </div>
-                </div>
-
-                <div class="grid gap-4 p-6 md:grid-cols-2">
-                    <FormGroup
-                        label="Payment Received From"
-                        :error="form.errors.payment_source"
-                    >
-                        <select
-                            v-model="form.payment_source"
-                            :class="inputClass('payment_source')"
-                        >
-                            <option value="client">Client</option>
-                            <option value="agent">Agent</option>
-                        </select>
-                    </FormGroup>
-                    <FormGroup
-                        v-if="form.payment_source === 'agent'"
-                        label="Payment Agent"
-                        :error="form.errors.payment_agent_id"
-                    >
-                        <select
-                            v-model="form.payment_agent_id"
-                            :class="inputClass('payment_agent_id')"
-                        >
-                            <option value="">Select agent</option>
-                            <option
-                                v-for="agent in agents"
-                                :key="agent.id"
-                                :value="agent.id"
-                            >
-                                {{ agent.name }}
-                            </option>
-                        </select>
-                    </FormGroup>
-                    <FormGroup v-else label="Client Name">
-                        <input
-                            :value="form.name"
-                            class="w-full rounded-lg border border-gray-200 px-4 py-2 text-sm text-gray-700"
-                            readonly
-                        />
-                    </FormGroup>
-                    <FormGroup
-                        label="Current Fee"
-                        :error="form.errors.total_fee"
-                        hint="Total amount to collect (optional)"
-                    >
-                        <input
-                            v-model="form.total_fee"
-                            type="number"
-                            step="0.01"
-                            :class="inputClass('total_fee')"
-                        />
-                    </FormGroup>
-                    <FormGroup
-                        label="Paid Amount"
-                        :error="form.errors.partial_paid_amount"
-                        :hint="
-                            isEdit
-                                ? `Cannot be less than ৳${Number(props.client?.partial_paid_amount || 0).toLocaleString()}. Use Refund for returns.`
-                                : 'Add new payment to update due'
-                        "
-                    >
-                        <input
-                            v-model="form.partial_paid_amount"
-                            type="number"
-                            step="0.01"
-                            :min="
-                                isEdit
-                                    ? props.client?.partial_paid_amount || 0
-                                    : 0
-                            "
-                            :max="form.total_fee || undefined"
-                            :class="inputClass('partial_paid_amount')"
-                        />
-                    </FormGroup>
-                    <FormGroup
-                        label="Current Due"
-                        :error="form.errors.current_due"
-                        hint="Auto-calculated"
-                    >
-                        <input
-                            v-model="form.current_due"
-                            type="number"
-                            step="0.01"
-                            :class="inputClass('current_due')"
-                            readonly
-                        />
-                    </FormGroup>
-                    <DateField
-                        label="Date of Current Payment"
-                        v-model="form.partial_payment_date"
-                        :error="form.errors.partial_payment_date"
-                    />
-                    <FormGroup
-                        label="Payment Method"
-                        :error="form.errors.payment_method"
-                        hint="How was this payment made?"
-                    >
-                        <select
-                            v-model="form.payment_method"
-                            :class="inputClass('payment_method')"
-                        >
-                            <option value="">— Select method —</option>
-                            <option value="bank">Bank</option>
-                            <option value="cash">Cash</option>
-                            <option value="mfs">MFS (bKash/Nagad/Rocket)</option>
-                        </select>
-                    </FormGroup>
-                    <FormGroup
-                        label="Payment Notes"
-                        :error="form.errors.payment_notes"
-                        class="md:col-span-2"
-                    >
-                        <input
-                            v-model="form.payment_notes"
-                            type="text"
-                            :class="inputClass('payment_notes')"
-                            placeholder="e.g. bKash TrxID, bank ref, or any note for this payment"
-                        />
-                    </FormGroup>
-                </div>
-
-                <!-- Payment & Refund History (edit mode only) -->
-                <div
-                    v-if="isEdit && paymentHistory.length"
-                    class="border-t border-gray-100 px-6 py-4"
-                >
-                    <div class="flex items-center justify-between mb-3">
-                        <h3 class="text-sm font-semibold text-gray-900">
-                            Payment & Refund History
-                        </h3>
-                        <span
-                            class="text-xs font-semibold text-blue-700 bg-blue-100 px-2.5 py-0.5 rounded-full"
-                        >
-                            {{ paymentHistory.length }}
-                            {{
-                                paymentHistory.length === 1
-                                    ? "record"
-                                    : "records"
-                            }}
-                        </span>
-                    </div>
-                    <div
-                        class="overflow-hidden rounded-lg border border-gray-100"
-                    >
-                        <div class="overflow-x-auto">
-                            <table
-                                class="w-full text-left text-sm text-gray-700"
-                            >
-                                <thead
-                                    class="bg-gray-50 text-xs uppercase text-gray-600"
-                                >
-                                    <tr>
-                                        <th class="px-3 py-2 font-semibold">
-                                            Date
-                                        </th>
-                                        <th class="px-3 py-2 font-semibold">
-                                            Installment
-                                        </th>
-                                        <th class="px-3 py-2 font-semibold">
-                                            Type
-                                        </th>
-                                        <th class="px-3 py-2 font-semibold">
-                                            Source
-                                        </th>
-                                        <th
-                                            class="px-3 py-2 font-semibold text-right"
-                                        >
-                                            Amount
-                                        </th>
-                                        <th class="px-3 py-2 font-semibold">
-                                            Method
-                                        </th>
-                                        <th class="px-3 py-2 font-semibold">
-                                            Notes
-                                        </th>
-                                    </tr>
-                                </thead>
-                                <tbody class="divide-y divide-gray-100">
-                                    <tr
-                                        v-for="record in paymentHistoryDisplay"
-                                        :key="record.id"
-                                        class="transition hover:bg-gray-50"
-                                    >
-                                        <td
-                                            class="px-3 py-2 whitespace-nowrap text-xs"
-                                        >
-                                            {{ record.payment_date || "—" }}
-                                        </td>
-                                        <td class="px-3 py-2 whitespace-nowrap">
-                                            <span
-                                                v-if="record.installment !== '—'"
-                                                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold"
-                                                :class="
-                                                    record.installment === 'Final Payment'
-                                                        ? 'bg-emerald-100 text-emerald-700'
-                                                        : 'bg-indigo-50 text-indigo-700'
-                                                "
-                                            >
-                                                {{ record.installment }}
-                                            </span>
-                                            <span v-else class="text-xs text-gray-400">—</span>
-                                        </td>
-                                        <td class="px-3 py-2">
-                                            <span
-                                                class="inline-flex items-center px-2 py-0.5 rounded-full text-xs font-bold"
-                                                :class="
-                                                    record.type === 'payment'
-                                                        ? 'bg-blue-100 text-blue-700'
-                                                        : 'bg-rose-100 text-rose-700'
-                                                "
-                                            >
-                                                {{
-                                                    record.type === "payment"
-                                                        ? "Payment"
-                                                        : "Refund"
-                                                }}
-                                            </span>
-                                        </td>
-                                        <td
-                                            class="px-3 py-2 capitalize text-xs"
-                                        >
-                                            {{ record.source || "—" }}
-                                        </td>
-                                        <td
-                                            class="px-3 py-2 text-right font-semibold text-xs"
-                                            :class="
-                                                record.type === 'refund'
-                                                    ? 'text-rose-600'
-                                                    : 'text-blue-700'
-                                            "
-                                        >
-                                            {{ money(record.amount) }}
-                                        </td>
-                                        <td class="px-3 py-2 text-xs">
-                                            {{ record.payment_method || "—" }}
-                                        </td>
-                                        <td
-                                            class="px-3 py-2 text-xs max-w-[150px] truncate"
-                                        >
-                                            {{ record.notes || "—" }}
-                                        </td>
-                                    </tr>
-                                </tbody>
-                            </table>
-                        </div>
-                    </div>
-                </div>
-            </section>
-
-            <!-- Refund Modal -->
-            <div
-                v-if="showRefundModal"
-                class="fixed inset-0 bg-black/50 flex items-center justify-center z-50 px-4"
-                @click="closeRefund"
-            >
-                <div
-                    class="bg-white rounded-2xl shadow-xl max-w-lg w-full p-6"
-                    @click.stop
-                >
-                    <div class="flex items-center justify-between">
-                        <h3 class="text-lg font-bold text-gray-900">
-                            Refund Client Payment
-                        </h3>
-                        <button
-                            type="button"
-                            class="text-gray-400 hover:text-gray-600"
-                            @click="closeRefund"
-                        >
-                            ✕
-                        </button>
-                    </div>
-                    <p class="mt-2 text-sm text-gray-600">
-                        Issue a refund and update the client payment status.
-                    </p>
-                    <form class="mt-4 space-y-4" @submit.prevent="submitRefund">
-                        <div class="grid gap-4 md:grid-cols-2">
-                            <div>
-                                <label
-                                    class="text-sm font-semibold text-gray-700"
-                                    >Refund Amount</label
-                                >
-                                <input
-                                    v-model="refundForm.amount"
-                                    type="number"
-                                    min="0.01"
-                                    step="0.01"
-                                    class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                    placeholder="0.00"
-                                />
-                                <p
-                                    v-if="refundForm.errors.amount"
-                                    class="mt-1 text-xs text-red-600"
-                                >
-                                    {{ refundForm.errors.amount }}
-                                </p>
-                            </div>
-                            <div>
-                                <label
-                                    class="text-sm font-semibold text-gray-700"
-                                    >Refund Date</label
-                                >
-                                <input
-                                    v-model="refundForm.payment_date"
-                                    type="date"
-                                    class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                />
-                                <p
-                                    v-if="refundForm.errors.payment_date"
-                                    class="mt-1 text-xs text-red-600"
-                                >
-                                    {{ refundForm.errors.payment_date }}
-                                </p>
-                            </div>
-                            <div>
-                                <label
-                                    class="text-sm font-semibold text-gray-700"
-                                    >Refund Method</label
-                                >
-                                <input
-                                    v-model="refundForm.payment_method"
-                                    class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                    placeholder="Cash/Bank/Mobile"
-                                />
-                            </div>
-                            <div>
-                                <label
-                                    class="text-sm font-semibold text-gray-700"
-                                    >Refund Source</label
-                                >
-                                <select
-                                    v-model="refundForm.payment_source"
-                                    class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                    disabled
-                                >
-                                    <option value="client">Client</option>
-                                    <option value="agent">Agent</option>
-                                </select>
-                                <p
-                                    v-if="refundForm.errors.payment_source"
-                                    class="mt-1 text-xs text-red-600"
-                                >
-                                    {{ refundForm.errors.payment_source }}
-                                </p>
-                            </div>
-                            <div v-if="refundForm.payment_source === 'agent'">
-                                <label
-                                    class="text-sm font-semibold text-gray-700"
-                                    >Agent</label
-                                >
-                                <select
-                                    v-model="refundForm.payment_agent_id"
-                                    class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                    disabled
-                                >
-                                    <option value="">Select agent</option>
-                                    <option
-                                        v-for="agent in agents"
-                                        :key="agent.id"
-                                        :value="agent.id"
-                                    >
-                                        {{ agent.name }}
-                                    </option>
-                                </select>
-                                <p
-                                    v-if="refundForm.errors.payment_agent_id"
-                                    class="mt-1 text-xs text-red-600"
-                                >
-                                    {{ refundForm.errors.payment_agent_id }}
-                                </p>
-                            </div>
-                            <div>
-                                <label
-                                    class="text-sm font-semibold text-gray-700"
-                                    >Notes (Optional)</label
-                                >
-                                <input
-                                    v-model="refundForm.notes"
-                                    class="mt-1 w-full rounded-lg border border-gray-200 px-3 py-2 text-sm"
-                                    placeholder="Reason or reference"
-                                />
-                            </div>
-                        </div>
-                        <div class="flex gap-3 pt-2">
-                            <button
-                                type="button"
-                                class="flex-1 px-4 py-2 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition-colors font-medium"
-                                @click="closeRefund"
-                            >
-                                Cancel
-                            </button>
-                            <button
-                                type="submit"
-                                class="flex-1 px-4 py-2 bg-rose-600 text-white rounded-lg hover:bg-rose-700 transition-colors font-medium"
-                                :disabled="refundForm.processing"
-                            >
-                                Refund Now
-                            </button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-
-            <!-- Notes -->
-            <section
-                class="rounded-xl border border-orange-200 bg-orange-50/40 shadow-sm"
+                v-if="isManpower"
+                class="rounded-xl border border-emerald-200 bg-emerald-50/40 shadow-sm"
             >
                 <div class="border-b border-gray-100 px-6 py-4">
                     <h2 class="text-lg font-semibold text-gray-900">
-                        Additional Notes
-                    </h2>
-                    <p class="text-sm text-gray-600">
-                        Any extra details or comments.
-                    </p>
-                </div>
-                <div class="p-6">
-                    <FormGroup label="Notes" :error="form.errors.notes">
-                        <textarea
-                            v-model="form.notes"
-                            rows="4"
-                            :class="textareaClass"
-                            placeholder="Add any additional information about this client..."
-                        ></textarea>
-                    </FormGroup>
-                </div>
-            </section>
-
-            <!-- Status -->
-            <section
-                class="rounded-xl border border-purple-200 bg-purple-50/40 shadow-sm"
-            >
-                <div class="border-b border-gray-100 px-6 py-4">
-                    <h2 class="text-lg font-semibold text-gray-900">
-                        Client Status
+                        Manpower: Client Status
                     </h2>
                     <p class="text-sm text-gray-600">
                         Track online, calling, and e-visa progress.
@@ -1262,6 +858,30 @@
                                 {{ option.label }}
                             </option>
                         </select>
+                    </FormGroup>
+                </div>
+            </section>
+
+            <!-- Notes -->
+            <section
+                class="rounded-xl border border-orange-200 bg-orange-50/40 shadow-sm"
+            >
+                <div class="border-b border-gray-100 px-6 py-4">
+                    <h2 class="text-lg font-semibold text-gray-900">
+                        Additional Notes
+                    </h2>
+                    <p class="text-sm text-gray-600">
+                        Any extra details or comments.
+                    </p>
+                </div>
+                <div class="p-6">
+                    <FormGroup label="Notes" :error="form.errors.notes">
+                        <textarea
+                            v-model="form.notes"
+                            rows="4"
+                            :class="textareaClass"
+                            placeholder="Add any additional information about this client..."
+                        ></textarea>
                     </FormGroup>
                 </div>
             </section>
@@ -1679,110 +1299,9 @@ const props = defineProps({
         type: String,
         default: "create",
     },
-    totalReceived: {
-        type: Number,
-        default: 0,
-    },
-    totalRefunded: {
-        type: Number,
-        default: 0,
-    },
-    paymentHistory: {
-        type: Array,
-        default: () => [],
-    },
 });
 
 const isEdit = computed(() => !!props.client);
-
-const ordinal = (n) => {
-    const s = ["th", "st", "nd", "rd"];
-    const v = n % 100;
-    return n + (s[(v - 20) % 10] || s[v] || s[0]);
-};
-
-// Label each payment record as 1st / 2nd / ... / Final Payment (installment tracking).
-const paymentHistoryDisplay = computed(() => {
-    const payments = props.paymentHistory.filter((r) => r.type === "payment");
-    const ordered = [...payments].sort((a, b) => {
-        const da = a.payment_date || "";
-        const db = b.payment_date || "";
-        if (da !== db) return da < db ? -1 : 1;
-        return (a.id || 0) - (b.id || 0);
-    });
-    const fullyPaid =
-        Number(props.client?.current_due || 0) <= 0 &&
-        Number(props.totalReceived || 0) > 0;
-    const labelById = {};
-    ordered.forEach((p, i) => {
-        const isLast = i === ordered.length - 1;
-        labelById[p.id] =
-            isLast && fullyPaid ? "Final Payment" : `${ordinal(i + 1)} Payment`;
-    });
-    return props.paymentHistory.map((r) => ({
-        ...r,
-        installment: r.type === "payment" ? labelById[r.id] || "—" : "—",
-    }));
-});
-
-// Refund state (edit mode only)
-const showRefundModal = ref(false);
-
-const refundForm = useForm({
-    amount: "",
-    payment_date: new Date().toISOString().split("T")[0],
-    payment_method: "",
-    payment_source: "client",
-    payment_agent_id: "",
-    notes: "",
-});
-
-const canRefund = computed(() => {
-    const received = Number(props.totalReceived || 0);
-    const refunded = Number(props.totalRefunded || 0);
-    return received > 0 && received > refunded;
-});
-
-const refundableAmount = computed(() => {
-    const received = Number(props.totalReceived || 0);
-    const refunded = Number(props.totalRefunded || 0);
-    return Math.max(received - refunded, 0);
-});
-
-const closeRefund = () => {
-    showRefundModal.value = false;
-    refundForm.reset();
-    refundForm.clearErrors();
-};
-
-const syncRefundDefaults = () => {
-    refundForm.amount = refundableAmount.value
-        ? refundableAmount.value.toFixed(2)
-        : "";
-    refundForm.payment_source = props.client?.payment_source ?? "client";
-    refundForm.payment_agent_id = props.client?.payment_agent_id ?? "";
-};
-
-const submitRefund = () => {
-    refundForm.post(route("clients.refund", props.client.id), {
-        preserveScroll: true,
-        onSuccess: () => {
-            closeRefund();
-            router.reload();
-        },
-    });
-};
-
-const money = (value) => {
-    if (value === null || value === undefined || value === "") return "—";
-    return (
-        "৳" +
-        new Intl.NumberFormat("en-BD", {
-            minimumFractionDigits: 0,
-            maximumFractionDigits: 0,
-        }).format(Number(value || 0))
-    );
-};
 
 const statusOptions = [
     { value: "pending", label: "Pending" },
@@ -1888,14 +1407,6 @@ const buildFormState = () => ({
     date_of_submission: props.client?.date_of_submission ?? "",
     expected_date_to_collect: props.client?.expected_date_to_collect ?? "",
     documents_collected_date: props.client?.documents_collected_date ?? "",
-    total_fee: props.client?.total_fee ?? "",
-    current_due: props.client?.current_due ?? "",
-    partial_paid_amount: props.client?.partial_paid_amount ?? "",
-    partial_payment_date: props.client?.partial_payment_date ?? "",
-    payment_source: props.client?.payment_source ?? "client",
-    payment_agent_id: props.client?.payment_agent_id ?? "",
-    payment_method: "",
-    payment_notes: "",
     notes: props.client?.notes ?? "",
     online_status: props.client?.online_status ?? "pending",
     calling_status: props.client?.calling_status ?? "pending",
@@ -1907,74 +1418,32 @@ const buildFormState = () => ({
 
 const form = useForm(buildFormState());
 
-const computeDue = () => {
-    const total = parseFloat(form.total_fee);
-    const paid = parseFloat(form.partial_paid_amount);
+// The status columns are born as "pending", so only a status someone actually
+// moved counts as manpower work — otherwise every saved client would look like
+// a manpower client and the toggle would never stay off.
+const isSetStatus = (value) => Boolean(value) && value !== "pending";
 
-    if (Number.isNaN(total)) {
-        form.current_due = "";
-        return;
-    }
+const hasExistingManpowerData = () =>
+    Boolean(
+        props.client?.job_sector ||
+            props.client?.job_sub_sector ||
+            props.client?.foreign_company_country ||
+            props.client?.foreign_company_name ||
+            props.client?.foreign_company_email ||
+            props.client?.foreign_company_phone ||
+            props.client?.medical_fee ||
+            isSetStatus(props.client?.fit_status) ||
+            props.client?.documents_submitted_to ||
+            props.client?.documents_submission_phone ||
+            props.client?.date_of_submission ||
+            props.client?.expected_date_to_collect ||
+            props.client?.documents_collected_date ||
+            isSetStatus(props.client?.online_status) ||
+            isSetStatus(props.client?.calling_status) ||
+            isSetStatus(props.client?.evisa_status),
+    );
 
-    const paidValue = Number.isNaN(paid) ? 0 : paid;
-    const due = Math.max(total - paidValue, 0);
-    form.current_due = Number.isFinite(due) ? due.toFixed(2) : "";
-};
-
-watch(
-    () => [form.total_fee, form.partial_paid_amount],
-    () => {
-        const totalFee = parseFloat(form.total_fee);
-        const paid = parseFloat(form.partial_paid_amount);
-        if (
-            !Number.isNaN(totalFee) &&
-            !Number.isNaN(paid) &&
-            paid > totalFee
-        ) {
-            form.partial_paid_amount = totalFee;
-        }
-        computeDue();
-    },
-);
-
-watch(
-    () => form.payment_source,
-    (value) => {
-        if (value !== "agent") {
-            form.payment_agent_id = "";
-        }
-    },
-);
-
-watch(
-    () => refundForm.payment_source,
-    (value) => {
-        if (value !== "agent") {
-            refundForm.payment_agent_id = "";
-        }
-    },
-);
-
-watch(
-    () => showRefundModal.value,
-    (value) => {
-        if (value) {
-            syncRefundDefaults();
-        }
-    },
-);
-
-watch(
-    () => showRefundModal.value,
-    (value) => {
-        if (value) {
-            syncRefundDefaults();
-        }
-    },
-);
-
-// initialize due on load
-computeDue();
+const isManpower = ref(hasExistingManpowerData());
 
 // Job Sector Search and Modal State
 const jobSectorSearch = ref("");
@@ -2535,6 +2004,13 @@ const textareaClass = baseTextarea;
 const handleFile = (event, field) => {
     const files = event.target?.files;
     form[field] = files && files.length ? files[0] : null;
+};
+
+const cancelFile = (field, inputId) => {
+    form[field] = null;
+    form.clearErrors(field);
+    const input = document.getElementById(inputId);
+    if (input) input.value = "";
 };
 
 const resetSelections = () => {

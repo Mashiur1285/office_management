@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Period: {{ period.name }}</p>
                     </div>
                     <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="route('accounting.net-profit-before-tax.report')" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.net-profit-before-tax.report', { start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
-                        <a :href="route('accounting.net-profit-before-tax.report', { type: 'pdf' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <a :href="route('accounting.net-profit-before-tax.report', { type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-pdf text-red-600"></i>
                             PDF
                         </a>
@@ -34,19 +30,19 @@
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Operating Profit</p>
                             <Link href="/accounting/operating-profit" class="text-[32px] font-bold text-[#1d4ed8] leading-none hover:text-[#1e40af] transition-colors">
-                                {{ money(operatingProfit) }}
+                                <span class="amount-text">{{ money(operatingProfit) }}</span>
                             </Link>
                         </div>
                         <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Net Non-Operating</p>
                             <Link href="/accounting/non-operating" class="text-[32px] font-bold leading-none hover:opacity-80 transition-colors" :class="netNonOperating >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
-                                {{ money(netNonOperating) }}
+                                <span class="amount-text">{{ money(netNonOperating) }}</span>
                             </Link>
                         </div>
                         <div class="bg-white rounded-[24px] shadow-[0_4px_12px_rgba(0,0,0,0.05)] border-2 border-[#1d4ed8] p-6 flex flex-col justify-center transform scale-105">
                             <p class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Net Profit Before Tax</p>
                             <p class="text-[36px] font-bold leading-none" :class="netProfitBeforeTax >= 0 ? 'text-[#1d4ed8]' : 'text-red-600'">
-                                {{ money(netProfitBeforeTax) }}
+                                <span class="amount-text">{{ money(netProfitBeforeTax) }}</span>
                             </p>
                         </div>
                     </div>
@@ -85,18 +81,18 @@
                             <div class="flex justify-between items-center text-sm">
                                 <span class="text-gray-500 font-medium">Gross Profit</span>
                                 <Link href="/accounting/gross-profit" class="font-bold text-[#1d4ed8] hover:text-[#1e40af] transition-colors">
-                                    {{ money(grossProfit) }}
+                                    <span class="amount-text">{{ money(grossProfit) }}</span>
                                 </Link>
                             </div>
                             <div class="flex justify-between items-center text-sm">
                                 <span class="text-gray-500 font-medium">Less: Operating Expenses</span>
                                 <Link href="/accounting/operating-profit" class="font-bold text-red-500 hover:text-red-700 transition-colors">
-                                    {{ money(totalOperatingExpensesWithVatTax) }}
+                                    <span class="amount-text">{{ money(totalOperatingExpensesWithVatTax) }}</span>
                                 </Link>
                             </div>
                             <div class="pt-3 border-t border-gray-100 flex justify-between items-center mt-2">
                                 <span class="font-bold text-gray-800 uppercase tracking-wider text-[11px]">Operating Profit</span>
-                                <span class="text-[18px] font-bold text-[#1d4ed8]">{{ money(operatingProfit) }}</span>
+                                <span class="amount-text text-[18px] font-bold text-[#1d4ed8]">{{ money(operatingProfit) }}</span>
                             </div>
                         </div>
                     </div>
@@ -108,19 +104,19 @@
                             <div class="flex justify-between items-center text-sm">
                                 <span class="text-gray-500 font-medium">Non-Operating Income</span>
                                 <Link href="/accounting/non-operating" class="font-bold text-[#1d4ed8] hover:text-[#1e40af] transition-colors">
-                                    {{ money(nonOperatingIncome) }}
+                                    <span class="amount-text">{{ money(nonOperatingIncome) }}</span>
                                 </Link>
                             </div>
                             <div class="flex justify-between items-center text-sm">
                                 <span class="text-gray-500 font-medium">Less: Non-Operating Expenses</span>
                                 <Link href="/accounting/non-operating" class="font-bold text-red-500 hover:text-red-700 transition-colors">
-                                    {{ money(nonOperatingExpenses) }}
+                                    <span class="amount-text">{{ money(nonOperatingExpenses) }}</span>
                                 </Link>
                             </div>
                             <div class="pt-3 border-t border-gray-100 flex justify-between items-center mt-2">
                                 <span class="font-bold text-gray-800 uppercase tracking-wider text-[11px]">Net Non-Operating</span>
                                 <span class="text-[18px] font-bold" :class="netNonOperating >= 0 ? 'text-[#1d4ed8]' : 'text-red-500'">
-                                    {{ money(netNonOperating) }}
+                                    <span class="amount-text">{{ money(netNonOperating) }}</span>
                                 </span>
                             </div>
                         </div>
@@ -134,7 +130,7 @@
                         <div class="text-[20px] font-bold">Net Profit Before Tax</div>
                     </div>
                     <div class="text-[40px] font-black tracking-tight leading-none bg-white text-[#1d4ed8] px-6 py-2 rounded-[16px]">
-                        {{ money(netProfitBeforeTax) }}
+                        <span class="amount-text">{{ money(netProfitBeforeTax) }}</span>
                     </div>
                 </div>
             </div>
@@ -177,10 +173,12 @@
 
 <script setup>
 import { Head, Link } from '@inertiajs/vue3';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     period: Object,
     periods: Array,
+    dateRange: Object,
     grossProfit: Number,
     totalOperatingExpenses: Number,
     totalOperatingExpensesVat: Number,
@@ -194,7 +192,7 @@ const props = defineProps({
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 </script>

@@ -99,16 +99,28 @@ class RoleController extends Controller
         abort_unless($role->guard_name === 'web', 404);
 
         DB::transaction(function () use ($request, $role) {
-            $role->update([
-                'name' => $request->string('name'),
-                'description' => $request->string('description'),
-                'is_active' => $request->has('is_active')
-                    ? $request->boolean('is_active')
-                    : $role->is_active,
-            ]);
+            $attributes = [];
+
+            // Status toggles submit only is_active. Do not erase the role's
+            // name or description when those fields are not part of the request.
+            if ($request->has('name')) {
+                $attributes['name'] = $request->input('name');
+            }
+
+            if ($request->has('description')) {
+                $attributes['description'] = $request->input('description');
+            }
+
+            if ($request->has('is_active')) {
+                $attributes['is_active'] = $request->boolean('is_active');
+            }
+
+            $role->update($attributes);
 
             $permissionIds = $request->input('permission_ids', []);
-            $role->syncPermissions($permissionIds ?? []);
+            if ($request->has('permission_ids')) {
+                $role->syncPermissions($permissionIds ?? []);
+            }
         });
 
         return redirect()

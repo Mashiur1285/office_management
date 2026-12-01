@@ -6,6 +6,7 @@ use App\Models\Agent;
 use App\Models\AirlineTicket;
 use App\Models\BdCompany;
 use App\Models\Client;
+use App\Models\Invoice;
 use App\Models\Expense;
 use App\Models\ForeignCompany;
 use App\Models\NonOperatingEntry;
@@ -20,8 +21,14 @@ use Inertia\Inertia;
 
 class DashboardController extends Controller
 {
-    public function index()
+    public function index(Request $request)
     {
+        if (! $request->user()->can('dashboard.view')) {
+            return redirect()
+                ->route('launcher')
+                ->with('warning', 'Dashboard access has not been assigned to your account.');
+        }
+
         return Inertia::render('Dashboard');
     }
 
@@ -47,7 +54,7 @@ class DashboardController extends Controller
 
         $monthWindow = collect(range(5, 0))->map(fn ($i) => $now->copy()->subMonths($i));
 
-        $salesRaw = Client::selectRaw("DATE_FORMAT(created_at, '%Y-%m') as ym, COALESCE(SUM(total_fee),0) as total")
+        $salesRaw = Invoice::selectRaw("DATE_FORMAT(invoice_date, '%Y-%m') as ym, COALESCE(SUM(total_amount - credited_amount),0) as total")
             ->groupBy('ym')
             ->pluck('total', 'ym');
 
@@ -98,11 +105,13 @@ class DashboardController extends Controller
             ->filter(fn ($item) => $item['amount'] > 0)
             ->values();
 
-        $salesTotals = Client::selectRaw('COALESCE(SUM(total_fee),0) as total, COALESCE(SUM(current_due),0) as due')
-            ->first();
+        // Sales are net of anything credited back to the customer.
+        $salesTotals = Invoice::selectRaw(
+            'COALESCE(SUM(total_amount - credited_amount),0) as total, COALESCE(SUM(paid_amount),0) as paid, COALESCE(SUM(due_amount),0) as due'
+        )->first();
         $totalSales = (float) ($salesTotals->total ?? 0);
         $totalDue = (float) ($salesTotals->due ?? 0);
-        $totalPaid = max(0, $totalSales - $totalDue);
+        $totalPaid = (float) ($salesTotals->paid ?? 0);
         $totalOperatingExpenses = (float) OperatingExpense::sum('amount');
         $totalNonOperatingExpenses = (float) NonOperatingEntry::where('type', 'expense')->sum('amount');
         $totalExpenses = $totalOperatingExpenses + $totalNonOperatingExpenses;

@@ -20,6 +20,7 @@ class SubcategorySeeder extends Seeder
                 ['name' => 'Tour Package Sale - Outbound', 'vat_rate' => 15],
                 ['name' => 'Umrah/Hajj Service Costs', 'vat_rate' => 0],
                 ['name' => 'Hotel Booking Commission', 'vat_rate' => 0],
+                ['name' => 'Transport Service Charge', 'vat_rate' => 15],
                 ['name' => 'Visa Processing Fee', 'vat_rate' => 15],
                 ['name' => 'Travel Insurance Commission', 'vat_rate' => 0],
                 ['name' => 'Re-issue & Cancellation Charge', 'vat_rate' => 15],

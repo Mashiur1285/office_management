@@ -12,6 +12,7 @@ class Client extends Model
 {
     protected $fillable = [
         'name',
+        'source',
         'organization_name',
         'email',
         'photo_path',
@@ -85,6 +86,36 @@ class Client extends Model
         ];
     }
 
+    /**
+     * Manpower work is recognised by its own fields being filled. The status
+     * columns are born as 'pending', so only a status someone actually moved
+     * counts — otherwise every client would look like a manpower client.
+     */
+    public function isManpower(): bool
+    {
+        $filled = [
+            $this->job_sector, $this->job_sub_sector, $this->foreign_company_country,
+            $this->foreign_company_name, $this->foreign_company_email, $this->foreign_company_phone,
+            $this->foreign_company_id, $this->medical_fee, $this->documents_submitted_to,
+            $this->documents_submission_phone, $this->date_of_submission,
+            $this->expected_date_to_collect, $this->documents_collected_date,
+        ];
+
+        foreach ($filled as $value) {
+            if (! empty($value)) {
+                return true;
+            }
+        }
+
+        foreach ([$this->fit_status, $this->online_status, $this->calling_status, $this->evisa_status] as $status) {
+            if ($status && $status !== 'pending') {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     public function getDurationLeftDaysAttribute(): ?int
     {
         if (! $this->expected_date_to_collect) {
@@ -152,6 +183,36 @@ class Client extends Model
     public function airlineTickets(): HasMany
     {
         return $this->hasMany(AirlineTicket::class);
+    }
+
+    public function invoices(): HasMany
+    {
+        return $this->hasMany(Invoice::class);
+    }
+
+    public function visaApplications(): HasMany
+    {
+        return $this->hasMany(VisaApplication::class);
+    }
+
+    public function hotelBookings(): HasMany
+    {
+        return $this->hasMany(HotelBooking::class);
+    }
+
+    public function transportBookings(): HasMany
+    {
+        return $this->hasMany(TransportBooking::class);
+    }
+
+    public function tourPackages(): HasMany
+    {
+        return $this->hasMany(TourPackage::class);
+    }
+
+    public function otherServices(): HasMany
+    {
+        return $this->hasMany(OtherService::class);
     }
 
     /**

@@ -144,7 +144,7 @@
                             </td>
                             <td class="px-6 py-4">
                                 <p class="text-sm font-semibold text-gray-900">
-                                    {{ money(company.per_client_fee) }}
+                                    <span class="amount-text">{{ money(company.per_client_fee) }}</span>
                                 </p>
                             </td>
                             <td class="px-6 py-4 text-right border-l border-transparent group-hover:border-gray-100">
@@ -240,6 +240,6 @@ const filteredCompanies = computed(() => {
 
 const money = (value) => {
     if (value === null || value === undefined || value === "") return "—";
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(Number(value || 0));
 };
 </script>

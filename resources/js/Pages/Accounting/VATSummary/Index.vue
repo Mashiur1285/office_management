@@ -8,16 +8,12 @@
                 <p class="text-sm text-gray-500">Period: {{ period.name }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                    <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                        {{ p.name }} ({{ p.type }})
-                    </option>
-                </select>
-                <a :href="route('accounting.vat-summary.report')" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                <a :href="route('accounting.vat-summary.report', { start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                     <i class="fa-solid fa-file-excel text-blue-600"></i>
                     Excel
                 </a>
-                <a :href="route('accounting.vat-summary.report', { type: 'pdf' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                <a :href="route('accounting.vat-summary.report', { type: 'pdf', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                     <i class="fa-solid fa-file-pdf text-red-600"></i>
                     PDF
                 </a>
@@ -32,7 +28,7 @@
                 <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                     <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total VAT Collected</div>
                     <div class="text-[32px] font-bold text-gray-800">
-                        {{ money(totalVat) }}
+                        <span class="amount-text">{{ money(totalVat) }}</span>
                     </div>
                 </div>
 
@@ -40,15 +36,15 @@
                 <div class="bg-gray-50/50 rounded-[20px] p-6 border border-gray-100 flex flex-col justify-center transition-all hover:bg-gray-50 hover:shadow-sm">
                     <div class="text-[12px] uppercase tracking-wider font-bold text-gray-500 mb-2">Total Payments Made</div>
                     <div class="text-[32px] font-bold text-[#1d4ed8]">
-                        {{ money(totalVatPayments) }}
+                        <span class="amount-text">{{ money(totalVatPayments) }}</span>
                     </div>
                 </div>
 
                 <!-- Balance -->
-                <div :class="['rounded-[20px] p-6 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.05)] transform scale-105 flex flex-col justify-center', vatBalance > 0 ? 'bg-orange-50 border-orange-200' : 'bg-[#1d4ed8] text-white']">
-                    <div :class="['text-[12px] uppercase tracking-wider font-bold mb-2', vatBalance > 0 ? 'text-gray-500' : 'text-blue-100/90']">Remaining Balance</div>
-                    <div :class="['text-[36px] font-bold leading-none', vatBalance > 0 ? 'text-orange-600' : 'text-white']">
-                        {{ money(vatBalance) }}
+                <div :class="['rounded-[20px] p-6 border border-gray-100 shadow-[0_4px_12px_rgba(0,0,0,0.05)] transform scale-105 flex flex-col justify-center', vatBalance > 0 ? 'bg-orange-50 border-orange-200' : 'bg-blue-50 border-blue-200 text-gray-900']">
+                    <div :class="['text-[12px] uppercase tracking-wider font-bold mb-2', vatBalance > 0 ? 'text-gray-500' : 'text-blue-700']">Remaining Balance</div>
+                    <div :class="['text-[36px] font-bold leading-none', vatBalance > 0 ? 'text-orange-600' : 'text-gray-900']">
+                        <span class="amount-text">{{ money(vatBalance) }}</span>
                     </div>
                 </div>
             </div>
@@ -80,7 +76,7 @@
                         >
                             <option :value="null">-- Select Client --</option>
                             <option v-for="client in clientsWithVat.filter(c => !c.vat_paid)" :key="client.id" :value="client.id">
-                                {{ client.name }} (Unpaid VAT: {{ money(client.vat_unpaid_amount) }})
+                                {{ client.name }} (Unpaid VAT: <span class="amount-text">{{ money(client.vat_unpaid_amount) }}</span>)
                             </option>
                         </select>
                     </div>
@@ -100,7 +96,7 @@
                     <div v-else class="p-5 bg-gray-50 border border-gray-200 rounded-[16px]">
                         <div class="flex items-center justify-between mb-2">
                             <span class="text-[12px] uppercase tracking-wider font-bold text-gray-500">Total Payment Amount:</span>
-                            <span class="text-[24px] font-bold text-[#1d4ed8]">{{ money(vatBalance) }}</span>
+                            <span class="amount-text text-[24px] font-bold text-[#1d4ed8]">{{ money(vatBalance) }}</span>
                         </div>
                         <p class="text-xs text-gray-500 font-medium">This amount will be distributed across all clients with unpaid VAT</p>
                     </div>
@@ -131,13 +127,23 @@
 
                     <div>
                         <label class="block text-[11px] font-bold text-gray-700 mb-2 uppercase tracking-wider">Chalan Slip (Optional)</label>
-                        <input
-                            ref="chalanSlipInput"
-                            type="file"
-                            @change="handleChalanSlipChange"
-                            accept=".pdf,.jpg,.jpeg,.png"
-                            class="w-full px-4 py-3 border border-gray-200 rounded-[12px] text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-[#1d4ed8] focus:border-transparent transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[#1d4ed8] file:text-white hover:file:bg-[#1e40af]"
-                        />
+                        <div class="flex items-center gap-2">
+                            <input
+                                ref="chalanSlipInput"
+                                type="file"
+                                @change="handleChalanSlipChange"
+                                accept=".pdf,.jpg,.jpeg,.png"
+                                class="min-w-0 flex-1 w-full px-4 py-3 border border-gray-200 rounded-[12px] text-sm bg-gray-50 focus:bg-white focus:ring-2 focus:ring-[#1d4ed8] focus:border-transparent transition-colors file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-[#1d4ed8] file:text-white hover:file:bg-[#1e40af]"
+                            />
+                            <button
+                                v-if="paymentForm.chalan_slip"
+                                type="button"
+                                class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                @click="cancelChalanSlip"
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </div>
 
                     <div class="md:col-span-2">
@@ -196,13 +202,13 @@
                                 {{ client.name }}
                             </td>
                             <td class="px-6 py-4 font-bold text-gray-900 text-right">
-                                {{ money(client.total_vat_receivable) }}
+                                <span class="amount-text">{{ money(client.total_vat_receivable) }}</span>
                             </td>
                             <td class="px-6 py-4 text-[#1d4ed8] font-semibold text-right">
-                                {{ money(client.vat_paid_amount) }}
+                                <span class="amount-text">{{ money(client.vat_paid_amount) }}</span>
                             </td>
                             <td class="px-6 py-4 font-bold text-right" :class="client.vat_paid ? 'text-gray-400' : 'text-orange-600'">
-                                {{ money(client.vat_unpaid_amount) }}
+                                <span class="amount-text">{{ money(client.vat_unpaid_amount) }}</span>
                             </td>
                             <td class="px-6 py-4 text-center">
                                 <span v-if="client.vat_paid" class="px-3 py-1 bg-blue-100 text-blue-800 rounded-md text-[11px] font-bold uppercase tracking-wider">
@@ -284,7 +290,7 @@
                                 {{ payment.client_name || '—' }}
                             </td>
                             <td class="px-6 py-4 font-bold text-[#1d4ed8]">
-                                {{ money(payment.payment_amount) }}
+                                <span class="amount-text">{{ money(payment.payment_amount) }}</span>
                             </td>
                             <td class="px-6 py-4 font-mono text-xs text-gray-600 font-semibold bg-gray-50 rounded select-all inline-block mt-2 px-1">
                                 {{ payment.chalan_number || '—' }}
@@ -362,7 +368,7 @@
                                     {{ item.subcategory }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-gray-900">
-                                    {{ money(item.vat_amount) }}
+                                    <span class="amount-text">{{ money(item.vat_amount) }}</span>
                                 </td>
                             </tr>
                             <tr class="bg-gray-50/50 border-t border-gray-100">
@@ -370,7 +376,7 @@
                                     Subtotal - Travel & Tourism VAT
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-[#1d4ed8]">
-                                    {{ money(categoryTotals.travel_tourism) }}
+                                    <span class="amount-text">{{ money(categoryTotals.travel_tourism) }}</span>
                                 </td>
                             </tr>
                         </template>
@@ -395,7 +401,7 @@
                                     {{ item.subcategory }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-gray-900">
-                                    {{ money(item.vat_amount) }}
+                                    <span class="amount-text">{{ money(item.vat_amount) }}</span>
                                 </td>
                             </tr>
                             <tr class="bg-gray-50/50 border-t border-gray-100">
@@ -403,7 +409,7 @@
                                     Subtotal - Manpower Exporting VAT
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-[#1d4ed8]">
-                                    {{ money(categoryTotals.manpower_exporting) }}
+                                    <span class="amount-text">{{ money(categoryTotals.manpower_exporting) }}</span>
                                 </td>
                             </tr>
                         </template>
@@ -428,7 +434,7 @@
                                     {{ item.subcategory }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-gray-900">
-                                    {{ money(item.vat_amount) }}
+                                    <span class="amount-text">{{ money(item.vat_amount) }}</span>
                                 </td>
                             </tr>
                             <tr class="bg-gray-50/50 border-t border-gray-100">
@@ -436,7 +442,7 @@
                                     Subtotal - Student Package VAT
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-[#1d4ed8]">
-                                    {{ money(categoryTotals.student_package) }}
+                                    <span class="amount-text">{{ money(categoryTotals.student_package) }}</span>
                                 </td>
                             </tr>
                         </template>
@@ -461,7 +467,7 @@
                                     {{ item.subcategory }}
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-gray-900">
-                                    {{ money(item.vat_amount) }}
+                                    <span class="amount-text">{{ money(item.vat_amount) }}</span>
                                 </td>
                             </tr>
                             <tr class="bg-gray-50/50 border-t border-gray-100">
@@ -469,7 +475,7 @@
                                     Subtotal - Other Income VAT
                                 </td>
                                 <td class="px-6 py-4 text-sm text-right font-bold text-[#1d4ed8]">
-                                    {{ money(categoryTotals.other_income) }}
+                                    <span class="amount-text">{{ money(categoryTotals.other_income) }}</span>
                                 </td>
                             </tr>
                         </template>
@@ -484,13 +490,13 @@
                         </tr>
 
                         <!-- Grand Total -->
-                        <tr v-if="hasAnyVat" class="bg-[#1d4ed8] text-white rounded-b-[24px]">
+                        <tr v-if="hasAnyVat" class="bg-blue-50 text-gray-900 rounded-b-[24px]">
                             <td class="px-6 py-5 text-[14px] uppercase tracking-wider font-bold">
                                 Total VAT Payable (All Categories)
                             </td>
                             <td class="px-6 py-5 text-right">
-                                <div class="text-[28px] font-bold text-blue-100/90 leading-none">
-                                    {{ money(totalVat) }}
+                                <div class="text-[28px] font-bold leading-none">
+                                    <span class="amount-text">{{ money(totalVat) }}</span>
                                 </div>
                             </td>
                         </tr>
@@ -543,10 +549,12 @@ import { computed, ref } from 'vue';
 import { Head, router, Link } from '@inertiajs/vue3';
 import VueDatePicker from '@vuepic/vue-datepicker';
 import '@vuepic/vue-datepicker/dist/main.css';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     period: Object,
     periods: Array,
+    dateRange: Object,
     vatData: Object,
     categoryTotals: Object,
     totalVat: Number,
@@ -573,8 +581,8 @@ const paymentForm = ref({
 const showClientsWithVat = ref(false);
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const formatDate = (dateString) => {
@@ -612,6 +620,11 @@ const handleChalanSlipChange = (event) => {
     if (file) {
         paymentForm.value.chalan_slip = file;
     }
+};
+
+const cancelChalanSlip = () => {
+    paymentForm.value.chalan_slip = null;
+    if (chalanSlipInput.value) chalanSlipInput.value.value = '';
 };
 
 const submitPayment = () => {

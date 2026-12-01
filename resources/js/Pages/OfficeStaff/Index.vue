@@ -138,7 +138,7 @@
                         <tr v-for="member in filteredStaff" :key="member.id" class="transition-colors hover:bg-gray-50/50 group">
                             <td class="px-6 py-4">
                                 <div class="font-semibold text-gray-900">{{ member.name }}</div>
-                                <div v-if="member.email" class="text-xs text-gray-500">{{ member.email }}</div>
+                                <div v-if="member.email" class="email-value text-xs text-gray-500">{{ member.email }}</div>
                             </td>
                             <td class="px-6 py-4">
                                 <p class="text-sm text-gray-900">{{ member.designation || "—" }}</p>

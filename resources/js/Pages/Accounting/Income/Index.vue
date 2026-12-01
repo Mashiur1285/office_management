@@ -9,12 +9,8 @@
                 <p class="text-sm text-gray-500">Income Management - {{ period.name }}</p>
             </div>
             <div class="flex flex-wrap items-center gap-3">
-                        <select class="px-4 py-2 border border-gray-200 rounded-full text-sm font-medium bg-white text-gray-700 shadow-sm focus:ring-2 focus:ring-[#1d4ed8] outline-none">
-                            <option v-for="p in periods" :key="p.id" :value="p.id" :selected="p.id === period.id">
-                                {{ p.name }} ({{ p.type }})
-                            </option>
-                        </select>
-                        <a :href="route('accounting.income.export', { category: category, type: 'excel' })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
+                        <AccountingDateFilter :period="period" :periods="periods" :date-range="dateRange" />
+                        <a :href="route('accounting.income.export', { category: category, type: 'excel', start_date: dateRange.start_date, end_date: dateRange.end_date })" class="border border-gray-200 text-gray-700 bg-white px-5 py-2.5 rounded-full text-sm font-semibold hover:bg-gray-50 transition shadow-sm flex items-center gap-2">
                             <i class="fa-solid fa-file-excel text-blue-600"></i>
                             Excel
                         </a>
@@ -33,15 +29,15 @@
             <div class="grid grid-cols-1 md:grid-cols-3 gap-4 mb-5">
                 <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6">
                     <p class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-1">Total Income</p>
-                    <p class="text-3xl font-bold text-[#1d4ed8]">{{ money(totalAmount) }}</p>
+                    <p class="amount-text text-3xl font-bold text-[#1d4ed8]">{{ money(totalAmount) }}</p>
                 </div>
                 <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6">
                     <p class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-1">Total VAT (15%)</p>
-                    <p class="text-3xl font-bold text-orange-600">{{ money(totalVat) }}</p>
+                    <p class="amount-text text-3xl font-bold text-orange-600">{{ money(totalVat) }}</p>
                 </div>
                 <div class="bg-white rounded-[24px] shadow-[0_2px_12px_rgba(0,0,0,0.02)] border border-gray-100 p-6">
                     <p class="text-sm font-medium text-gray-500 uppercase tracking-wider mb-1">Total with VAT</p>
-                    <p class="text-3xl font-bold text-[#1d4ed8]">{{ money(totalWithVat) }}</p>
+                    <p class="amount-text text-3xl font-bold text-[#1d4ed8]">{{ money(totalWithVat) }}</p>
                 </div>
             </div>
 
@@ -109,10 +105,10 @@
                                     <span v-else class="inline-flex px-2 py-1 rounded bg-gray-100 text-gray-500 text-[10px] uppercase font-bold tracking-wider">Org Wide</span>
                                 </td>
                                 <td class="px-6 py-4 text-gray-600 max-w-[200px] truncate" :title="entry.description">{{ entry.description || "—" }}</td>
-                                <td class="px-6 py-4 text-right font-medium text-gray-900">{{ money(entry.amount) }}</td>
+                                <td class="amount-text px-6 py-4 text-right font-medium text-gray-900">{{ money(entry.amount) }}</td>
                                 <td class="px-6 py-4 text-right text-gray-500">{{ entry.vat_rate }}%</td>
-                                <td class="px-6 py-4 text-right font-medium text-orange-600">{{ money(entry.vat_amount) }}</td>
-                                <td class="px-6 py-4 text-right font-bold text-[#1d4ed8]">{{ money(entry.amount + entry.vat_amount) }}</td>
+                                <td class="amount-text px-6 py-4 text-right font-medium text-orange-600">{{ money(entry.vat_amount) }}</td>
+                                <td class="amount-text px-6 py-4 text-right font-bold text-[#1d4ed8]">{{ money(entry.amount + entry.vat_amount) }}</td>
                                 <td class="px-6 py-4 text-gray-500">{{ entry.created_at }}</td>
                                 <td class="px-6 py-4 text-right border-l border-transparent group-hover:border-gray-100">
                                     <div class="flex items-center justify-end gap-1.5 transition-opacity">
@@ -199,7 +195,7 @@
 
                         <div class="grid grid-cols-2 gap-4">
                             <div>
-                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Amount (৳) *</label>
+                                <label class="block text-sm font-bold text-gray-700 mb-1.5 uppercase tracking-wider text-[11px]">Amount () *</label>
                                 <input
                                     v-model.number="form.amount"
                                     type="number"
@@ -225,11 +221,11 @@
                         <div v-if="form.vat_rate > 0" class="bg-gray-50 rounded-xl p-4 border border-gray-100">
                             <div class="flex justify-between items-center mb-1">
                                 <span class="text-[11px] uppercase tracking-wider font-bold text-gray-500">Calculated VAT:</span>
-                                <span class="text-sm font-bold text-orange-600">{{ money(calculatedVat) }}</span>
+                                <span class="amount-text text-sm font-bold text-orange-600">{{ money(calculatedVat) }}</span>
                             </div>
                             <div class="flex justify-between items-center mt-2 pt-2 border-t border-gray-200">
                                 <span class="text-[11px] uppercase tracking-wider font-bold text-gray-700">Total with VAT:</span>
-                                <span class="text-lg font-bold text-[#1d4ed8]">{{ money(totalWithVatPreview) }}</span>
+                                <span class="amount-text text-lg font-bold text-[#1d4ed8]">{{ money(totalWithVatPreview) }}</span>
                             </div>
                         </div>
 
@@ -270,12 +266,14 @@ import { ref, computed, onMounted, onUnmounted, watch } from 'vue';
 import { Head, router, Link } from '@inertiajs/vue3';
 import IconButton from '@/Components/Buttons/IconButton.vue';
 import SubcategorySelector from '@/Components/SubcategorySelector.vue';
+import AccountingDateFilter from '@/Components/AccountingDateFilter.vue';
 
 const props = defineProps({
     category: String,
     categoryName: String,
     period: Object,
     periods: Array,
+    dateRange: Object,
     entries: Array,
     totalAmount: Number,
     totalVat: Number,
@@ -351,8 +349,8 @@ const totalWithVatPreview = computed(() => {
 });
 
 const money = (value) => {
-    if (value === null || value === undefined) return '৳0.00';
-    return '৳' + new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
+    if (value === null || value === undefined) return '0.00';
+    return new Intl.NumberFormat('en-BD', { minimumFractionDigits: 0, maximumFractionDigits: 0 }).format(value);
 };
 
 const filterClients = () => {
@@ -378,6 +376,17 @@ const selectClient = (client) => {
     showClientDropdown.value = false;
 };
 
+// The server can refuse an entry for reasons this form has no field for — a
+// closed accounting period, for one — so show whatever it said rather than
+// leaving the dialog open with no explanation.
+const showErrors = (errors) => {
+    const messages = Object.values(errors).flat().filter(Boolean);
+
+    if (messages.length) {
+        alert(messages.join('\n'));
+    }
+};
+
 const submitForm = () => {
     // Validate client is selected
     if (!form.value.client_id) {
@@ -394,10 +403,12 @@ const submitForm = () => {
     if (editingEntry.value) {
         router.put(`/accounting/income/${editingEntry.value.id}`, data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     } else {
         router.post('/accounting/income', data, {
             onSuccess: () => closeModal(),
+            onError: showErrors,
         });
     }
 };
@@ -440,7 +451,12 @@ const closeModal = () => {
 };
 
 const exportPdf = () => {
-    const url = route('accounting.income.export', { category: props.category, type: 'pdf' });
+    const url = route('accounting.income.export', {
+        category: props.category,
+        type: 'pdf',
+        start_date: props.dateRange.start_date,
+        end_date: props.dateRange.end_date,
+    });
     window.open(url, '_blank');
 };
 </script>

@@ -52,7 +52,7 @@
                     </FormGroup>
                     <FormGroup label="Amount *" :error="form.errors.amount">
                         <div class="relative">
-                            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-500">৳</span>
+                            <span class="absolute left-3 top-1/2 -translate-y-1/2 font-bold text-gray-500"></span>
                             <input v-model="form.amount" type="number" step="0.01" :class="[inputClass('amount'), 'pl-8']" required />
                         </div>
                     </FormGroup>
@@ -71,12 +71,23 @@
                         <input v-model="form.vendor" :class="inputClass('vendor')" placeholder="Ex: ABC Travels" />
                     </FormGroup>
                     <FormGroup label="Attachment" :error="form.errors.attachment" hint="PDF or image, max 10MB">
-                        <input
-                            type="file"
-                            :class="fileClass"
-                            accept=".pdf,image/*"
-                            @change="(e) => handleFile(e, 'attachment')"
-                        />
+                        <div class="flex items-center gap-2">
+                            <input
+                                id="expense-attachment-file"
+                                type="file"
+                                :class="[fileClass, 'min-w-0 flex-1']"
+                                accept=".pdf,image/*"
+                                @change="(e) => handleFile(e, 'attachment')"
+                            />
+                            <button
+                                v-if="form.attachment"
+                                type="button"
+                                class="shrink-0 rounded-lg border border-red-200 px-3 py-2 text-xs font-semibold text-red-600 transition hover:bg-red-50"
+                                @click="cancelFile('attachment', 'expense-attachment-file')"
+                            >
+                                Cancel
+                            </button>
+                        </div>
                     </FormGroup>
                     <FormGroup label="Notes" :error="form.errors.notes" class="md:col-span-2">
                         <textarea v-model="form.notes" rows="3" :class="textareaClass" placeholder="Add context or remarks"></textarea>
@@ -160,6 +171,13 @@ const textareaClass = baseTextarea;
 const handleFile = (event, field) => {
     const files = event.target?.files;
     form[field] = files && files.length ? files[0] : null;
+};
+
+const cancelFile = (field, inputId) => {
+    form[field] = null;
+    form.clearErrors(field);
+    const input = document.getElementById(inputId);
+    if (input) input.value = "";
 };
 
 const submit = () => {
